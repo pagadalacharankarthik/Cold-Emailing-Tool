@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check, Copy, ExternalLink, Mail, X } from "lucide-react";
 
+export const SUPPORT_NAME = "Pagadala Charan Karthik";
 export const SUPPORT_EMAIL = "pagadalakarthik251@gmail.com";
 
 export function ContactSupportModal({
@@ -76,30 +77,35 @@ export function ContactSupportModal({
         </div>
 
         <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">
-          Have a question, bug report, or feedback? Reach out directly at:
+          Have a question, bug report, or feedback? Reach out directly:
         </p>
 
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5">
-          <span className="truncate font-mono text-xs font-medium text-[var(--ink)]">
-            {SUPPORT_EMAIL}
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--primary)]"
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
-                Copied
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
-                Copy
-              </>
-            )}
-          </button>
+        <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
+          <p className="font-display text-base font-semibold text-[var(--ink)]">
+            {SUPPORT_NAME}
+          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <span className="truncate font-mono text-xs font-medium text-[var(--primary)]">
+              {SUPPORT_EMAIL}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopy()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--primary)]"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
+                  Copy
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 grid gap-2 sm:grid-cols-2">

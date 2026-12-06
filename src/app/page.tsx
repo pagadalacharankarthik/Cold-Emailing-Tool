@@ -107,13 +107,7 @@ async function LandingGate() {
 
 export default function HomePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[var(--bg)] px-4 py-20">
-          <div className="ds-skeleton mx-auto h-80 max-w-4xl rounded-2xl border border-[var(--border)]" />
-        </div>
-      }
-    >
+    <Suspense fallback={<LandingPageClient stats={FALLBACK_STATS} />}>
       <LandingGate />
     </Suspense>
   );
