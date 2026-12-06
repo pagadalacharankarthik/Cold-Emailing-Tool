@@ -16,7 +16,6 @@ import {
   Copy,
   ExternalLink,
   Mail,
-  Send,
   UserCheck,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -46,12 +45,6 @@ interface FounderEmailResponse {
   error?: string;
 }
 
-interface QuotaResponse {
-  remainingToday?: number;
-  dailyLimit?: number;
-  userEmail?: string | null;
-}
-
 function emailStatusBadgeVariant(
   status: string | undefined
 ): "success" | "warning" | "default" {
@@ -77,10 +70,6 @@ function EmailReviewContent() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
 
-  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
-  const [remainingToday, setRemainingToday] = useState<number>(5);
-  const [dailyLimit, setDailyLimit] = useState<number>(5);
-
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -91,25 +80,18 @@ function EmailReviewContent() {
   const [askDidSend, setAskDidSend] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
-  const [isSendingTest, setIsSendingTest] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const readyForAutoSaveRef = useRef(false);
 
   const fetchDetail = useCallback(async () => {
-    const [detailRes, quotaRes] = await Promise.all([
-      fetch(`/api/people/${encodeURIComponent(founderId)}`),
-      fetch("/api/send-test"),
-    ]);
+    const detailRes = await fetch(`/api/people/${encodeURIComponent(founderId)}`);
     const json = (await detailRes.json()) as FounderEmailResponse;
     if (!detailRes.ok) {
       throw new Error(json.error ?? "Failed to load email composer.");
     }
-    const quotaJson = quotaRes.ok
-      ? ((await quotaRes.json()) as QuotaResponse)
-      : {};
-    return { json, quotaJson };
+    return json;
   }, [founderId]);
 
   useEffect(() => {
@@ -117,16 +99,8 @@ function EmailReviewContent() {
     let cancelled = false;
 
     fetchDetail()
-      .then(({ json, quotaJson }) => {
+      .then((json) => {
         if (cancelled) return;
-
-        setSessionEmail(quotaJson.userEmail ?? null);
-        if (typeof quotaJson.remainingToday === "number") {
-          setRemainingToday(quotaJson.remainingToday);
-        }
-        if (typeof quotaJson.dailyLimit === "number") {
-          setDailyLimit(quotaJson.dailyLimit);
-        }
 
         const loadedFounder = json.founder ?? null;
         const loadedStartup = json.startup ?? null;
@@ -296,48 +270,6 @@ function EmailReviewContent() {
       setActionError("Network error while updating status.");
     } finally {
       setIsUpdatingStatus(false);
-    }
-  }
-
-  async function handleSendTestToMyself() {
-    if (!founder) return;
-    setActionError(null);
-    setActionSuccess(null);
-    setIsSendingTest(true);
-
-    try {
-      const res = await fetch("/api/send-test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          founder_id: founder.id,
-          subject: subject.trim(),
-          body: body.trim(),
-        }),
-      });
-      const json = (await res.json()) as {
-        sentTo?: string;
-        remainingToday?: number;
-        error?: string;
-      };
-      if (!res.ok) {
-        setActionError(json.error ?? "Failed to send test email.");
-        return;
-      }
-      if (typeof json.remainingToday === "number") {
-        setRemainingToday(json.remainingToday);
-      }
-      setActionSuccess(
-        `Test email sent only to ${json.sentTo ?? sessionEmail ?? "your inbox"}.`
-      );
-    } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : "Network error while sending test email."
-      );
-    } finally {
-      setIsSendingTest(false);
     }
   }
 
@@ -635,61 +567,26 @@ function EmailReviewContent() {
                         </div>
                       </div>
                     )}
+
+                    {actionError && (
+                      <ToastBanner
+                        variant="error"
+                        title={actionError}
+                        className="mt-4"
+                        onClose={() => setActionError(null)}
+                      />
+                    )}
+
+                    {actionSuccess && (
+                      <ToastBanner
+                        variant="success"
+                        title={actionSuccess}
+                        className="mt-4"
+                        onClose={() => setActionSuccess(null)}
+                      />
+                    )}
                   </div>
                 </div>
-              </Card>
-
-              {/* Send Test to Myself */}
-              <Card>
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--ds-border)] pb-3">
-                  <div>
-                    <h2 className="text-base font-semibold text-[var(--ds-text)]">
-                      Send test to myself
-                    </h2>
-                    <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
-                      Sends a test copy strictly to your signed-in address (
-                      <span className="font-mono text-[var(--ds-text)]">
-                        {sessionEmail ?? "your account email"}
-                      </span>
-                      ). Founders are never emailed.
-                    </p>
-                  </div>
-                  <Badge variant="mono">
-                    {remainingToday} of {dailyLimit} left today
-                  </Badge>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={isSendingTest || remainingToday <= 0}
-                    onClick={() => void handleSendTestToMyself()}
-                  >
-                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    {isSendingTest
-                      ? "Sending test..."
-                      : "Send test to myself"}
-                  </Button>
-                </div>
-
-                {actionError && (
-                  <ToastBanner
-                    variant="error"
-                    title={actionError}
-                    className="mt-4"
-                    onClose={() => setActionError(null)}
-                  />
-                )}
-
-                {actionSuccess && (
-                  <ToastBanner
-                    variant="success"
-                    title={actionSuccess}
-                    className="mt-4"
-                    onClose={() => setActionSuccess(null)}
-                  />
-                )}
               </Card>
             </div>
           </div>

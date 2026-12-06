@@ -1080,7 +1080,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
               Terms
             </Link>
             <a
-              href="mailto:support@founderreach.in"
+              href="mailto:pagadalakarthik251@gmail.com"
               className="inline-flex items-center gap-1 hover:text-[var(--ink)]"
             >
               <Mail className="h-3.5 w-3.5" aria-hidden="true" />

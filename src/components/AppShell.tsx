@@ -471,7 +471,7 @@ export function AppShell({
                     <kbd className="font-mono text-[10px] text-[var(--muted)]">?</kbd>
                   </button>
                   <a
-                    href="mailto:support@founderreach.in"
+                    href="mailto:pagadalakarthik251@gmail.com"
                     role="menuitem"
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
                   >
