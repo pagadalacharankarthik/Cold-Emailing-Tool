@@ -123,13 +123,13 @@ export async function POST(request: NextRequest) {
     const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
     const smtpPort = Number(process.env.SMTP_PORT?.trim() || "587");
     const smtpUser = process.env.SMTP_USER?.trim() ?? "";
-    const smtpPass = process.env.SMTP_PASS?.trim() ?? "";
+    const smtpPass = (process.env.SMTP_PASS ?? "").replace(/\s+/g, "");
 
     if (isPlaceholder(smtpUser) || isPlaceholder(smtpPass)) {
       return NextResponse.json(
         {
           error:
-            "Email preview sending is not configured on this server yet. You can still use Copy or Open in mail app above.",
+            "Email preview sending is not configured on this server yet. Set SMTP_USER, SMTP_PASS (Gmail App Password), and TEST_RECIPIENT_EMAIL in your environment variables, or use Copy / Open in mail app above.",
         },
         { status: 400 }
       );

@@ -546,11 +546,12 @@ function EmailReviewContent() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-slate-700">
-                    Optional · Off by default: Refine wording
+                    Optional · Off by default: Refine wording with browser AI
                   </p>
-                  <p className="text-xs text-slate-500">
-                    Runs privately in your browser only if you enable it, while
-                    keeping your facts unchanged.
+                  <p className="text-xs text-slate-600">
+                    Runs a small AI model directly in your browser to smooth out
+                    tone and flow while keeping your facts unchanged. Completely
+                    optional—not needed to send or copy your email.
                   </p>
                 </div>
                 <button

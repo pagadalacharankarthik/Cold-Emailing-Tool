@@ -38,20 +38,65 @@ function sanitizeNext(raw: string | null): string {
   return raw;
 }
 
+function PasswordEyeIcon({ visible }: { visible: boolean }) {
+  if (visible) {
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-4 w-4"
+        aria-hidden="true"
+      >
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+        <line x1="1" y1="1" x2="23" y2="23" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = sanitizeNext(searchParams.get("next"));
   const urlError = searchParams.get("error");
+  const isEmailVerified = searchParams.get("verified") === "1";
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showVerifiedDialog, setShowVerifiedDialog] = useState(isEmailVerified);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(urlError);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(
+    isEmailVerified
+      ? "Your email is verified! Sign in below to access your dashboard."
+      : null
+  );
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -94,7 +139,7 @@ function LoginForm() {
         email: trimmedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+          emailRedirectTo: `${window.location.origin}/auth/callback?source=signup&next=${encodeURIComponent(
             nextPath
           )}`,
         },
@@ -162,6 +207,53 @@ function LoginForm() {
 
   return (
     <main className="mx-auto flex max-w-md flex-col px-4 py-12 sm:px-6">
+      {showVerifiedDialog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="email-verified-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-lg">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
+            <h2
+              id="email-verified-title"
+              className="mt-3 text-lg font-bold text-slate-900"
+            >
+              Email verified!
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-600">
+              Your email has been verified. Sign in with your email and password
+              to access your dashboard.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setShowVerifiedDialog(false);
+                setMode("signin");
+              }}
+              className="mt-5 w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            >
+              Continue to Sign In
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="text-center">
           <h1 className="text-xl font-bold text-slate-900">
@@ -245,20 +337,30 @@ function LoginForm() {
                 </Link>
               )}
             </div>
-            <input
-              id="auth-password"
-              type="password"
-              autoComplete={
-                mode === "signin" ? "current-password" : "new-password"
-              }
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder={
-                mode === "signup" ? "At least 8 characters" : "Your password"
-              }
-              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-            />
+            <div className="relative mt-1">
+              <input
+                id="auth-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={
+                  mode === "signin" ? "current-password" : "new-password"
+                }
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder={
+                  mode === "signup" ? "At least 8 characters" : "Your password"
+                }
+                className="w-full rounded-lg border border-slate-200 bg-white py-2 pr-10 pl-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 transition hover:text-slate-800"
+              >
+                <PasswordEyeIcon visible={showPassword} />
+              </button>
+            </div>
           </div>
 
           {errorMessage && (
