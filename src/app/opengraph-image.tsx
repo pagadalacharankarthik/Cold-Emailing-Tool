@@ -42,11 +42,17 @@ export default function OpenGraphImage() {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-          <div style={{ fontSize: "60px", fontWeight: 700, lineHeight: 1.1 }}>
-            Reach Indian startup founders with{" "}
-            <span style={{ color: "#0F7B6C" }}>
-              real overlaps.
-            </span>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              fontSize: "60px",
+              fontWeight: 700,
+              lineHeight: 1.1,
+            }}
+          >
+            <span>Reach Indian startup founders with&nbsp;</span>
+            <span style={{ color: "#0F7B6C" }}>real overlaps.</span>
           </div>
           <div style={{ fontSize: "26px", color: "#5B6070", maxWidth: "880px" }}>
             Parse your CV in your browser, rank founders by verified facts,
