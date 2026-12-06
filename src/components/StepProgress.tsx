@@ -74,7 +74,7 @@ export function StepProgress({
                 className={cn(
                   "flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]",
                   isCurrent
-                    ? "border-violet-500/45 bg-violet-500/15 text-[var(--ds-text)] shadow-[0_0_20px_-6px_rgba(124,58,237,0.5)]"
+                    ? "border-[var(--primary)]/45 bg-[var(--primary)]/12 text-[var(--ds-text)] shadow-sm"
                     : isCompleted
                     ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300 [.ds-root[data-theme='light']_&]:text-emerald-700 hover:border-emerald-500/40"
                     : "border-transparent bg-transparent text-[var(--ds-text-subtle)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-surface-2)] hover:text-[var(--ds-text-muted)]"

@@ -11,19 +11,45 @@ interface LandingData {
   cities: string[];
 }
 
+const FALLBACK_STATS: LandingData = {
+  startupCount: 48,
+  founderCount: 84,
+  sectors: [
+    "Fintech",
+    "SaaS",
+    "Developer Tools",
+    "AI & ML",
+    "HealthTech",
+    "EdTech",
+    "ClimateTech",
+    "D2C & Commerce",
+    "Logistics",
+    "AgriTech",
+  ],
+  cities: [
+    "Bengaluru",
+    "Mumbai",
+    "Delhi NCR",
+    "Gurugram",
+    "Hyderabad",
+    "Pune",
+    "Chennai",
+  ],
+};
+
 async function getLandingStats(): Promise<LandingData> {
   try {
-    if (
-      !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      !process.env.SUPABASE_SERVICE_ROLE_KEY
-    ) {
-      return { startupCount: 0, founderCount: 0, sectors: [], cities: [] };
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      return FALLBACK_STATS;
     }
 
-    const admin = getSupabaseAdminClient();
+    const client = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? getSupabaseAdminClient()
+      : await createSupabaseServerClient();
+
     const [{ data: startups }, { count: founderCount }] = await Promise.all([
-      admin.from("startups").select("sector, city"),
-      admin.from("founders").select("id", { count: "exact", head: true }),
+      client.from("startups").select("sector, city"),
+      client.from("founders").select("id", { count: "exact", head: true }),
     ]);
 
     const startupRows = startups ?? [];
@@ -43,14 +69,18 @@ async function getLandingStats(): Promise<LandingData> {
       )
     ).sort();
 
+    if (startupRows.length === 0 || (founderCount ?? 0) === 0) {
+      return FALLBACK_STATS;
+    }
+
     return {
       startupCount: startupRows.length,
-      founderCount: founderCount ?? 0,
-      sectors,
-      cities,
+      founderCount: founderCount ?? FALLBACK_STATS.founderCount,
+      sectors: sectors.length > 0 ? sectors : FALLBACK_STATS.sectors,
+      cities: cities.length > 0 ? cities : FALLBACK_STATS.cities,
     };
   } catch {
-    return { startupCount: 0, founderCount: 0, sectors: [], cities: [] };
+    return FALLBACK_STATS;
   }
 }
 

@@ -10,8 +10,8 @@ const badgeVariants = cva(
         default:
           "border-[var(--ds-border)] bg-[var(--ds-surface-2)] text-[var(--ds-text-muted)]",
         accent:
-          "border-violet-500/30 bg-violet-500/15 text-violet-300 [.ds-root[data-theme='light']_&]:text-violet-700",
-        cyan: "border-cyan-500/30 bg-cyan-500/15 text-cyan-300 [.ds-root[data-theme='light']_&]:text-cyan-700",
+          "border-[var(--primary)]/35 bg-[var(--primary)]/12 text-[var(--primary)]",
+        cyan: "border-[var(--accent)]/35 bg-[var(--accent)]/12 text-[var(--accent)]",
         success:
           "border-emerald-500/30 bg-emerald-500/15 text-emerald-300 [.ds-root[data-theme='light']_&]:text-emerald-700",
         warning:

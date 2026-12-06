@@ -31,7 +31,7 @@ export function EmptyState({
         className
       )}
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)] text-cyan-400">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)] text-[var(--primary)]">
         <Icon className="h-5 w-5" aria-hidden="true" />
       </div>
       <h3 className="mt-4 text-base font-semibold tracking-tight text-[var(--ds-text)]">

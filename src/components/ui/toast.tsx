@@ -29,8 +29,8 @@ const VARIANT_STYLES: Record<
     Icon: AlertCircle,
   },
   info: {
-    border: "border-cyan-500/35",
-    iconColor: "text-cyan-400",
+    border: "border-[var(--primary)]/35",
+    iconColor: "text-[var(--primary)]",
     Icon: Info,
   },
 };

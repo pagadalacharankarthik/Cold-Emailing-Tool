@@ -307,7 +307,7 @@ function LoginForm() {
         <Card className="animate-fade-up p-6 sm:p-8">
           {pendingConfirmationEmail ? (
             <div className="space-y-4 text-center">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)] text-cyan-400">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)] text-[var(--primary)]">
                 <Mail className="h-5 w-5" aria-hidden="true" />
               </div>
               <h1 className="text-xl font-bold tracking-tight text-[var(--ds-text)]">

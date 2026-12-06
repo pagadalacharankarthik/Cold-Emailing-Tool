@@ -329,7 +329,7 @@ export default function ExplorePage() {
                         <span>
                           {f.name} · {f.role || "Founder"}
                         </span>
-                        <ArrowRight className="h-3 w-3 text-cyan-400" aria-hidden="true" />
+                        <ArrowRight className="h-3 w-3 text-[var(--primary)]" aria-hidden="true" />
                       </Link>
                     ))}
                   </div>

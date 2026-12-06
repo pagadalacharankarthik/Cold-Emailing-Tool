@@ -120,7 +120,7 @@ export function ChipInput({
                       }
                     }}
                     aria-label={`Edit ${item}`}
-                    className="rounded-full border border-cyan-400/60 bg-[var(--ds-surface-2)] px-2.5 py-0.5 text-xs text-[var(--ds-text)] focus:outline-none"
+                    className="rounded-full border border-[var(--primary)]/60 bg-[var(--ds-surface-2)] px-2.5 py-0.5 text-xs text-[var(--ds-text)] focus:outline-none"
                   />
                 );
               }
@@ -128,7 +128,7 @@ export function ChipInput({
               return (
                 <span
                   key={item}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/15 px-2.5 py-0.5 text-xs font-medium text-violet-200 [.ds-root[data-theme='light']_&]:text-violet-700"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--primary)]/30 bg-[var(--primary)]/12 px-2.5 py-0.5 text-xs font-medium text-[var(--primary)]"
                 >
                   <button
                     type="button"
@@ -142,7 +142,7 @@ export function ChipInput({
                     {item}
                   </button>
                   {hint && (
-                    <span className="font-mono text-[9px] text-cyan-300/80 [.ds-root[data-theme='light']_&]:text-cyan-700">
+                    <span className="font-mono text-[9px] text-[var(--muted)]">
                       · {HINT_LABEL[hint]}
                     </span>
                   )}
@@ -150,7 +150,7 @@ export function ChipInput({
                     type="button"
                     onClick={() => removeItem(item)}
                     aria-label={`Remove ${item}`}
-                    className="ml-0.5 rounded-full px-1 text-violet-300 transition hover:bg-violet-500/30 hover:text-white [.ds-root[data-theme='light']_&]:text-violet-700"
+                    className="ml-0.5 rounded-full px-1 text-[var(--primary)] transition hover:bg-[var(--primary)]/20 hover:text-[var(--ink)]"
                   >
                     ×
                   </button>

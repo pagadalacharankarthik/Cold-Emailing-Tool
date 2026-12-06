@@ -12,6 +12,11 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { ChipInput } from "@/components/ChipInput";
 import { Stepper } from "@/components/Stepper";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToastBanner } from "@/components/ui/toast";
 import {
   extractProfileFromText,
   type FactSourceHint,
@@ -321,21 +326,22 @@ export default function StartPage() {
       <div className="mx-auto max-w-4xl space-y-6">
         <Stepper currentStep={1} />
 
-        <div>
-          <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
-            Step 1 of 5 · Add Background
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-            Tell us about your background
+        <div className="animate-fade-up">
+          <Badge variant="accent">Step 1 of 5 · Add Background</Badge>
+          <h1 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-[var(--ink)] sm:text-3xl">
+            Tell us about your{" "}
+            <em className="font-normal italic text-[var(--primary)]">
+              background
+            </em>
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--muted)]">
             Upload your CV PDF or fill in your details below so we can match you
             with relevant Indian startup founders.
           </p>
         </div>
 
         {/* Upload / Extract Card */}
-        <section className="animate-fade-up rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <Card className="animate-fade-up">
           <div
             onDragOver={(event) => {
               event.preventDefault();
@@ -345,16 +351,16 @@ export default function StartPage() {
             onDrop={handleDrop}
             className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition ${
               isDragging
-                ? "border-indigo-500 bg-indigo-50/50"
-                : "border-slate-200 bg-slate-50/60"
+                ? "border-[var(--primary)] bg-[var(--primary)]/10"
+                : "border-[var(--border-strong)] bg-[var(--surface-subtle)]"
             }`}
           >
-            <p className="text-sm font-medium text-slate-800">
+            <p className="text-sm font-medium text-[var(--ink)]">
               {isParsingPdf
                 ? `Reading ${uploadedFileName ?? "your PDF"}...`
                 : "Drop your CV PDF here, or choose a file"}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[var(--muted)]">
               Your CV stays private on your device—only the confirmed facts
               below are saved.
             </p>
@@ -369,29 +375,29 @@ export default function StartPage() {
             />
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-              <button
+              <Button
                 type="button"
+                variant="primary"
                 disabled={isParsingPdf}
                 onClick={() => fileInputRef.current?.click()}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isParsingPdf ? "Extracting..." : "Upload CV (PDF)"}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={() => setShowPasteBox((prev) => !prev)}
-                className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
               >
                 {showPasteBox ? "Hide Paste Box" : "Paste CV Text Instead"}
-              </button>
+              </Button>
             </div>
           </div>
 
           {showPasteBox && (
-            <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+            <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-4">
               <label
                 htmlFor="cv-paste-input"
-                className="block text-xs font-medium text-slate-700"
+                className="font-mono text-[11px] font-medium tracking-wider text-[var(--muted)] uppercase"
               >
                 Paste CV or LinkedIn summary text
               </label>
@@ -401,79 +407,79 @@ export default function StartPage() {
                 value={pastedText}
                 onChange={(event) => setPastedText(event.target.value)}
                 placeholder="Paste your education, experience, skills, and interests..."
-                className="w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--ring)] focus:outline-none"
               />
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={handleParsePastedText}
-                className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
               >
                 Extract Details from Text
-              </button>
+              </Button>
             </div>
           )}
 
           {parseError && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
-            >
-              <p className="font-semibold">Could not read CV</p>
-              <p className="mt-0.5 text-xs text-red-800">{parseError}</p>
+            <div className="mt-4">
+              <ToastBanner
+                variant="error"
+                title="Could not read CV"
+                description={parseError}
+              />
             </div>
           )}
 
           {parseNotice && (
-            <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
-              {parseNotice}
+            <div className="mt-4">
+              <ToastBanner variant="success" title={parseNotice} />
             </div>
           )}
-        </section>
+        </Card>
 
         {/* Editable Profile Form */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <Card className="animate-fade-up-delay-1">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="font-display text-lg font-semibold text-[var(--ink)]">
                 Your Profile Details
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[var(--muted)]">
                 Only verified details shown here will appear in your matches and
                 outreach emails.
               </p>
             </div>
             {hasAnyFact && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={handleClearForm}
-                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
               >
                 Clear Fields
-              </button>
+              </Button>
             )}
           </div>
 
           {loadError && (
-            <div
-              role="alert"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
-            >
-              <span>{loadError}</span>
-              <button
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <ToastBanner variant="error" title={loadError} />
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => void handleRetryLoad()}
-                className="rounded-md bg-red-700 px-3 py-1 font-semibold text-white hover:bg-red-800"
               >
                 Try Again
-              </button>
+              </Button>
             </div>
           )}
 
           {isInitialLoading ? (
             <div className="space-y-4 py-4" aria-busy="true">
-              <div className="h-10 w-full animate-pulse rounded-lg bg-slate-100" />
-              <div className="h-20 w-full animate-pulse rounded-lg bg-slate-100" />
-              <div className="h-20 w-full animate-pulse rounded-lg bg-slate-100" />
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <Skeleton className="h-20 w-full rounded-xl" />
+              <Skeleton className="h-20 w-full rounded-xl" />
             </div>
           ) : (
             <div className="space-y-5">
@@ -481,7 +487,7 @@ export default function StartPage() {
                 <div>
                   <label
                     htmlFor="profile-name"
-                    className="block text-sm font-medium text-slate-800"
+                    className="font-mono text-[11px] font-medium tracking-wider text-[var(--muted)] uppercase"
                   >
                     Full Name
                   </label>
@@ -491,14 +497,14 @@ export default function StartPage() {
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     placeholder="Your full name"
-                    className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--ring)] focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="profile-email"
-                    className="block text-sm font-medium text-slate-800"
+                    className="font-mono text-[11px] font-medium tracking-wider text-[var(--muted)] uppercase"
                   >
                     Your Email
                   </label>
@@ -508,14 +514,14 @@ export default function StartPage() {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="you@example.com"
-                    className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--ring)] focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="profile-city"
-                    className="block text-sm font-medium text-slate-800"
+                    className="font-mono text-[11px] font-medium tracking-wider text-[var(--muted)] uppercase"
                   >
                     Preferred / Current City
                   </label>
@@ -526,7 +532,7 @@ export default function StartPage() {
                     value={city}
                     onChange={(event) => setCity(event.target.value)}
                     placeholder="e.g., Bengaluru"
-                    className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--ring)] focus:outline-none"
                   />
                   <datalist id="india-cities">
                     {CITY_SUGGESTIONS.map((c) => (
@@ -579,49 +585,46 @@ export default function StartPage() {
               />
 
               {!hasAnyFact && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-xs text-[var(--muted)]">
                   Upload a CV PDF above or enter your education, companies,
                   skills, or interests to start finding matching founders.
                 </div>
               )}
 
               {saveError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
-                >
-                  {saveError}
-                </div>
+                <ToastBanner variant="error" title={saveError} />
               )}
 
               {saveSuccess && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                  Your background has been saved.
-                </div>
+                <ToastBanner
+                  variant="success"
+                  title="Your background has been saved."
+                />
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
-                <button
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
+                <Button
                   type="button"
+                  variant="secondary"
                   disabled={isSaving}
                   onClick={() => handleSaveProfile(false)}
-                  className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSaving ? "Saving..." : "Save Profile"}
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="primary"
+                  size="lg"
                   disabled={isSaving}
                   onClick={() => handleSaveProfile(true)}
-                  className="rounded-xl bg-indigo-600 px-7 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 hover:shadow-md active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSaving ? "Saving..." : "Find my people →"}
-                </button>
+                </Button>
               </div>
             </div>
           )}
-        </section>
+        </Card>
       </div>
     </AppShell>
   );

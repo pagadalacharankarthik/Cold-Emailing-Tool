@@ -44,7 +44,7 @@ export function CommandSearchInput({
       )}
     >
       <Search
-        className="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-[var(--ds-text-subtle)] transition-colors group-focus-within:text-cyan-400"
+        className="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-[var(--ds-text-subtle)] transition-colors group-focus-within:text-[var(--primary)]"
         aria-hidden="true"
       />
       <input

@@ -492,7 +492,7 @@ function EmailReviewContent() {
                         className={cn(
                           "rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]",
                           active
-                            ? "border-violet-500/50 bg-violet-500/15 shadow-[0_0_20px_-8px_rgba(124,58,237,0.5)]"
+                            ? "border-[var(--primary)]/50 bg-[var(--primary)]/12 shadow-sm"
                             : "border-[var(--ds-border)] bg-[var(--ds-surface-1)] hover:border-[var(--ds-border-strong)]"
                         )}
                       >
@@ -610,7 +610,7 @@ function EmailReviewContent() {
                     </div>
 
                     {askDidSend && (
-                      <div className="animate-scale-in flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-4 py-3 text-xs text-[var(--ds-text)]">
+                      <div className="animate-scale-in flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--primary)]/35 bg-[var(--primary)]/10 px-4 py-3 text-xs text-[var(--ds-text)]">
                         <span className="font-medium">
                           Did you send this email?
                         </span>

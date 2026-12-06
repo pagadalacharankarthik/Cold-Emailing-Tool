@@ -444,7 +444,7 @@ export default function TrackerPage() {
                 <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
                   Sent
                 </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-cyan-400">
+                <p className="mt-1 font-mono text-2xl font-bold text-[var(--primary)]">
                   {counts.sent}
                 </p>
               </Card>
@@ -468,7 +468,7 @@ export default function TrackerPage() {
                 <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
                   Meetings
                 </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-violet-300">
+                <p className="mt-1 font-mono text-2xl font-bold text-[var(--accent)]">
                   {counts.meeting}
                 </p>
               </Card>
@@ -491,7 +491,7 @@ export default function TrackerPage() {
                   className={cn(
                     "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition",
                     statusFilter === "ALL"
-                      ? "border-violet-500/45 bg-violet-500/15 text-[var(--ds-text)]"
+                      ? "border-[var(--primary)]/45 bg-[var(--primary)]/12 text-[var(--ds-text)]"
                       : "border-[var(--ds-border)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
                   )}
                 >
@@ -505,7 +505,7 @@ export default function TrackerPage() {
                     className={cn(
                       "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition",
                       statusFilter === s.value
-                        ? "border-violet-500/45 bg-violet-500/15 text-[var(--ds-text)]"
+                        ? "border-[var(--primary)]/45 bg-[var(--primary)]/12 text-[var(--ds-text)]"
                         : "border-[var(--ds-border)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
                     )}
                   >
@@ -585,7 +585,7 @@ export default function TrackerPage() {
                               <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--ds-border)] pt-2">
                                 <Link
                                   href={`/email/${record.founder_id}`}
-                                  className="text-[11px] font-medium text-cyan-400 hover:underline"
+                                  className="text-[11px] font-medium text-[var(--primary)] hover:underline"
                                 >
                                   Open
                                 </Link>
@@ -625,7 +625,7 @@ export default function TrackerPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               href={`/people/${record.founder_id}`}
-                              className="text-base font-semibold text-[var(--ds-text)] hover:text-cyan-400"
+                              className="text-base font-semibold text-[var(--ds-text)] hover:text-[var(--primary)]"
                             >
                               {founderName}
                             </Link>

@@ -234,29 +234,45 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
     };
   }, [reducedMotion]);
 
-  // 3. Proof strip pause toggle
+  // 3. Proof strip pause toggle & seamless loop list
   const [marqueePaused, setMarqueePaused] = React.useState(false);
   const proofChips = React.useMemo(() => {
-    const combined = [
+    const base = [
       ...stats.sectors.map((s) => ({ kind: "Sector", label: s })),
       ...stats.cities.map((c) => ({ kind: "Hub", label: c })),
     ];
-    return combined.length > 0
-      ? combined
-      : [
-          { kind: "Sector", label: "Fintech" },
-          { kind: "Hub", label: "Bengaluru" },
-          { kind: "Sector", label: "Developer Tools" },
-          { kind: "Hub", label: "Mumbai" },
-        ];
+    const source =
+      base.length > 0
+        ? base
+        : [
+            { kind: "Sector", label: "Fintech" },
+            { kind: "Hub", label: "Bengaluru" },
+            { kind: "Sector", label: "Developer Tools" },
+            { kind: "Hub", label: "Mumbai" },
+            { kind: "Sector", label: "SaaS" },
+            { kind: "Hub", label: "Delhi NCR" },
+            { kind: "Sector", label: "AI & ML" },
+            { kind: "Hub", label: "Hyderabad" },
+          ];
+    // Repeat enough times so a single half always exceeds viewport width
+    const repeated = [...source];
+    while (repeated.length < 14) {
+      repeated.push(...source);
+    }
+    return repeated;
   }, [stats.sectors, stats.cities]);
 
-  // 4. Stats IntersectionObserver (once)
+  // 4. Stats IntersectionObserver (once, with immediate viewport check)
   const statsRef = React.useRef<HTMLElement>(null);
   const [statsVisible, setStatsVisible] = React.useState(false);
   React.useEffect(() => {
     const el = statsRef.current;
     if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight && rect.bottom > 0) {
+      setStatsVisible(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) {
@@ -264,7 +280,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
           observer.disconnect();
         }
       },
-      { threshold: 0.25 }
+      { threshold: 0.1 }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -618,21 +634,29 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
             </span>
             <div className="marquee-group min-w-0 flex-1 overflow-hidden">
               <div
-                className="marquee-track gap-3"
+                className="marquee-track"
                 style={{
                   animationPlayState: marqueePaused ? "paused" : undefined,
                 }}
               >
-                {[...proofChips, ...proofChips].map((chip, idx) => (
-                  <span
-                    key={`${chip.label}-${idx}`}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1 text-xs font-medium text-[var(--ink)]"
+                {[0, 1].map((copyIdx) => (
+                  <div
+                    key={copyIdx}
+                    aria-hidden={copyIdx === 1}
+                    className="flex shrink-0 items-center gap-3 pr-3"
                   >
-                    <span className="font-mono text-[10px] text-[var(--muted)] uppercase">
-                      {chip.kind}
-                    </span>
-                    <span>{chip.label}</span>
-                  </span>
+                    {proofChips.map((chip, idx) => (
+                      <span
+                        key={`${copyIdx}-${chip.label}-${idx}`}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1 text-xs font-medium text-[var(--ink)]"
+                      >
+                        <span className="font-mono text-[10px] text-[var(--muted)] uppercase">
+                          {chip.kind}
+                        </span>
+                        <span>{chip.label}</span>
+                      </span>
+                    ))}
+                  </div>
                 ))}
               </div>
             </div>
@@ -710,24 +734,27 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
                   <button
                     key={item.step}
                     type="button"
-                    onClick={() => setActiveHowStep(idx)}
-                    className={`relative flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition lg:pl-10 ${
+                    onClick={() => {
+                      setActiveHowStep(idx);
+                      setHowProgress((idx + 1) / HOW_IT_WORKS_STEPS.length);
+                    }}
+                    className={`relative flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition-all duration-300 lg:pl-10 ${
                       active
-                        ? "border-[var(--primary)] bg-[var(--card)] shadow-sm"
-                        : "border-[var(--border)] bg-[var(--card)]/60 opacity-80 hover:opacity-100"
+                        ? "translate-x-1 border-[var(--primary)] bg-[var(--card)] shadow-md ring-1 ring-[var(--primary)]/25"
+                        : "border-[var(--border)] bg-[var(--card)]/60 opacity-75 hover:opacity-100"
                     }`}
                   >
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold transition-all duration-300 ${
                         active
-                          ? "bg-[var(--primary)] text-[var(--primary-ink)]"
+                          ? "scale-110 bg-[var(--primary)] text-[var(--primary-ink)] shadow-sm"
                           : "bg-[var(--surface-subtle)] text-[var(--muted)]"
                       }`}
                     >
                       {item.step}
                     </span>
                     <div>
-                      <h3 className="text-base font-semibold text-[var(--ink)]">
+                      <h3 className="font-display text-lg font-semibold tracking-tight text-[var(--ink)]">
                         {item.title}
                       </h3>
                       <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">
@@ -741,25 +768,47 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
 
             {/* Right: Sticky Matching UI Snippet */}
             <div className="lg:col-span-6">
-              <div className="editorial-card sticky top-24 p-6 sm:p-8">
-                <span className="font-mono text-[11px] font-medium tracking-wider text-[var(--primary)] uppercase">
-                  {HOW_IT_WORKS_STEPS[activeHowStep]?.snippetTitle}
-                </span>
-                <div className="mt-4 space-y-3">
-                  {HOW_IT_WORKS_STEPS[activeHowStep]?.snippetLines.map(
-                    (line) => (
-                      <div
-                        key={line}
-                        className="flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-sm text-[var(--ink)]"
-                      >
-                        <Check
-                          className="h-4 w-4 shrink-0 text-[var(--success)]"
-                          aria-hidden="true"
-                        />
-                        <span>{line}</span>
-                      </div>
-                    )
-                  )}
+              <div className="editorial-card sticky top-24 overflow-hidden p-6 sm:p-8">
+                {/* Animated step progress bar */}
+                <div className="mb-5 h-1 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300 ease-out"
+                    style={{
+                      width: `${((activeHowStep + 1) / HOW_IT_WORKS_STEPS.length) * 100}%`,
+                    }}
+                  />
+                </div>
+
+                <div key={activeHowStep} className="animate-scale-in">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--primary)] uppercase">
+                      {HOW_IT_WORKS_STEPS[activeHowStep]?.snippetTitle}
+                    </span>
+                    <span className="rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--muted)]">
+                      {activeHowStep + 1} / {HOW_IT_WORKS_STEPS.length}
+                    </span>
+                  </div>
+
+                  <h4 className="font-display mt-2 text-xl font-semibold text-[var(--ink)]">
+                    {HOW_IT_WORKS_STEPS[activeHowStep]?.title}
+                  </h4>
+
+                  <div className="mt-4 space-y-3">
+                    {HOW_IT_WORKS_STEPS[activeHowStep]?.snippetLines.map(
+                      (line, lineIdx) => (
+                        <div
+                          key={line}
+                          style={{ animationDelay: `${lineIdx * 70}ms` }}
+                          className="animate-fade-up flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-sm text-[var(--ink)]"
+                        >
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--success)]/15 text-[var(--success)]">
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                          <span className="leading-snug">{line}</span>
+                        </div>
+                      )
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -913,7 +962,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--primary)]">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold text-[var(--ink)]">
+                  <h3 className="font-display mt-4 text-xl font-semibold tracking-tight text-[var(--ink)]">
                     {feat.title}
                   </h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)]">

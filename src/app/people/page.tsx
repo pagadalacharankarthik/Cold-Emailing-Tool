@@ -343,7 +343,7 @@ export default function PeoplePage() {
                     className={cn(
                       "inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]",
                       shortlistOnly
-                        ? "border-violet-500/45 bg-violet-500/15 text-[var(--ds-text)]"
+                        ? "border-[var(--primary)]/45 bg-[var(--primary)]/12 text-[var(--ds-text)]"
                         : "border-[var(--ds-border)] bg-[var(--ds-surface-1)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
                     )}
                   >
@@ -506,7 +506,7 @@ export default function PeoplePage() {
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="text-xs font-medium text-cyan-400 hover:underline"
+                    className="text-xs font-medium text-[var(--primary)] hover:underline"
                   >
                     Reset all filters
                   </button>
@@ -581,13 +581,13 @@ export default function PeoplePage() {
                               className={cn(
                                 "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]",
                                 isSaved
-                                  ? "border-violet-500/45 bg-violet-500/15 text-violet-200 [.ds-root[data-theme='light']_&]:text-violet-700"
+                                  ? "border-[var(--primary)]/45 bg-[var(--primary)]/12 text-[var(--primary)]"
                                   : "border-[var(--ds-border)] bg-[var(--ds-surface-1)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
                               )}
                             >
                               {isSaved ? (
                                 <BookmarkCheck
-                                  className="h-3.5 w-3.5 text-cyan-400"
+                                  className="h-3.5 w-3.5 text-[var(--primary)]"
                                   aria-hidden="true"
                                 />
                               ) : (

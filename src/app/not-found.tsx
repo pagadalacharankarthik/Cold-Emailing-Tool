@@ -22,7 +22,7 @@ export default function NotFound() {
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
         <Card className="animate-fade-up p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)] text-cyan-400">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)] text-[var(--primary)]">
             <Compass className="h-5 w-5" aria-hidden="true" />
           </div>
           <p className="mt-4 font-mono text-xs font-semibold tracking-widest text-[var(--ds-text-subtle)] uppercase">

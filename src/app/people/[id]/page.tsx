@@ -173,7 +173,7 @@ function FounderProfileContent() {
               >
                 {isShortlisted ? (
                   <BookmarkCheck
-                    className="h-3.5 w-3.5 text-cyan-400"
+                    className="h-3.5 w-3.5 text-[var(--primary)]"
                     aria-hidden="true"
                   />
                 ) : (
@@ -304,9 +304,9 @@ function FounderProfileContent() {
 
                 <ol className="mt-4 space-y-4 border-l border-[var(--ds-border-strong)] pl-4">
                   <li className="relative">
-                    <span className="absolute -left-[22px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-violet-500/30 ring-2 ring-[var(--ds-bg)]">
+                    <span className="absolute -left-[22px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--primary)]/20 ring-2 ring-[var(--ds-bg)]">
                       <GraduationCap
-                        className="h-2.5 w-2.5 text-violet-300"
+                        className="h-2.5 w-2.5 text-[var(--primary)]"
                         aria-hidden="true"
                       />
                     </span>
@@ -319,9 +319,9 @@ function FounderProfileContent() {
                   </li>
 
                   <li className="relative">
-                    <span className="absolute -left-[22px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-cyan-500/30 ring-2 ring-[var(--ds-bg)]">
+                    <span className="absolute -left-[22px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--accent)]/20 ring-2 ring-[var(--ds-bg)]">
                       <Briefcase
-                        className="h-2.5 w-2.5 text-cyan-300"
+                        className="h-2.5 w-2.5 text-[var(--accent)]"
                         aria-hidden="true"
                       />
                     </span>
@@ -375,7 +375,7 @@ function FounderProfileContent() {
                       href={founder.public_profile_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-cyan-400 hover:underline"
+                      className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
                     >
                       Public Profile
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -433,7 +433,7 @@ function FounderProfileContent() {
                       href={startup.website}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-cyan-400 hover:underline"
+                      className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
                     >
                       Company Website
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
