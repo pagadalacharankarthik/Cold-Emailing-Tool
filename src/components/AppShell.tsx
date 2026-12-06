@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { CommandSearchInput } from "./ui/command-search";
 
 export interface NavItem {
   key: "dashboard" | "start" | "people" | "emails" | "tracker" | "explore";
@@ -67,7 +66,6 @@ export function AppShell({
     userEmail
   );
   const [menuOpen, setMenuOpen] = React.useState(false);
-  const [localSearch, setLocalSearch] = React.useState(searchValue);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -119,8 +117,9 @@ export function AppShell({
     return activeNav === item.key;
   }
 
-  const effectiveSearch = onSearchChange ? searchValue : localSearch;
-  const handleSearch = onSearchChange ?? setLocalSearch;
+  void searchValue;
+  void onSearchChange;
+  void showSearch;
 
   return (
     <div
@@ -136,10 +135,10 @@ export function AppShell({
         <div className="absolute top-1/3 right-1/6 h-80 w-80 rounded-full bg-cyan-500/8 blur-[120px]" />
       </div>
 
-      {/* Desktop Left Sidebar */}
+      {/* Desktop Left Sidebar (sticky so it stays fixed while scrolling) */}
       <aside
         aria-label="Primary navigation"
-        className="relative z-20 hidden w-64 shrink-0 flex-col border-r border-[var(--ds-border)] bg-[var(--ds-bg-elevated)]/90 px-4 py-5 backdrop-blur-xl md:flex"
+        className="relative z-20 hidden w-64 shrink-0 flex-col border-r border-[var(--ds-border)] bg-[var(--ds-bg-elevated)]/95 px-4 py-5 backdrop-blur-xl md:sticky md:top-0 md:flex md:h-screen md:overflow-y-auto"
       >
         <Link
           href="/"
@@ -201,14 +200,29 @@ export function AppShell({
           </nav>
         </div>
 
-        <div className="mt-auto pt-6">
-          <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3.5">
-            <p className="font-mono text-[10px] tracking-wider text-cyan-400 uppercase">
-              Fact-Grounded
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--ds-text-muted)]">
-              Matches and drafts use only verified overlaps from your profile.
-            </p>
+        <div className="mt-auto space-y-3 pt-6">
+          <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/20 text-violet-300 [.ds-root[data-theme='light']_&]:text-violet-700">
+                <User className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                  Profile
+                </p>
+                <p className="truncate text-xs font-medium text-[var(--ds-text)]">
+                  {resolvedEmail ?? "Signed-in user"}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-2)] py-1.5 text-xs font-medium text-[var(--ds-text-muted)] transition hover:border-[var(--ds-border-strong)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Log out</span>
+            </button>
           </div>
         </div>
       </aside>
@@ -226,19 +240,7 @@ export function AppShell({
             </span>
           </div>
 
-          {showSearch ? (
-            <div className="hidden max-w-md flex-1 md:block">
-              <CommandSearchInput
-                id="shell-command-search"
-                aria-label="Quick search"
-                value={effectiveSearch}
-                onValueChange={handleSearch}
-                enableGlobalShortcut
-              />
-            </div>
-          ) : (
-            <div className="hidden flex-1 md:block" />
-          )}
+          <div className="hidden flex-1 md:block" />
 
           <div className="flex items-center gap-2">
             <button

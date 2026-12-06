@@ -18,7 +18,6 @@ import {
   ExternalLink,
   Mail,
   Send,
-  Sparkles,
   UserCheck,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -96,11 +95,6 @@ function EmailReviewContent() {
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
-
-  const [showLocalAi, setShowLocalAi] = useState(false);
-  const [isPolishingAi, setIsPolishingAi] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [aiPreviewBody, setAiPreviewBody] = useState<string | null>(null);
 
   const readyForAutoSaveRef = useRef(false);
 
@@ -257,7 +251,6 @@ function EmailReviewContent() {
     setBody(variant.body);
     setActionError(null);
     setActionSuccess(null);
-    setAiPreviewBody(null);
   }
 
   async function handleCopy() {
@@ -346,25 +339,6 @@ function EmailReviewContent() {
       );
     } finally {
       setIsSendingTest(false);
-    }
-  }
-
-  async function handlePolishWithLocalAi() {
-    setAiError(null);
-    setAiPreviewBody(null);
-    setIsPolishingAi(true);
-    try {
-      const { polishEmailWithBrowserAI } = await import("@/lib/local-ai-polish");
-      const polished = await polishEmailWithBrowserAI(subject, body);
-      setAiPreviewBody(polished.body);
-    } catch (err) {
-      setAiError(
-        err instanceof Error
-          ? err.message
-          : "Could not generate a wording suggestion right now. Your draft is unchanged."
-      );
-    } finally {
-      setIsPolishingAi(false);
     }
   }
 
@@ -723,80 +697,6 @@ function EmailReviewContent() {
                     className="mt-4"
                     onClose={() => setActionSuccess(null)}
                   />
-                )}
-              </Card>
-
-              {/* Optional Off-by-Default Local AI Polish */}
-              <Card className="border-dashed">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold text-[var(--ds-text)]">
-                      Optional · Off by default: Polish wording with local AI
-                    </p>
-                    <p className="text-xs text-[var(--ds-text-muted)]">
-                      Runs a browser-side model to refine tone while keeping
-                      your facts unchanged.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowLocalAi((prev) => !prev)}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    {showLocalAi ? "Hide Option" : "Polish with local AI"}
-                  </Button>
-                </div>
-
-                {showLocalAi && (
-                  <div className="mt-4 space-y-3 border-t border-[var(--ds-border)] pt-4">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={isPolishingAi}
-                      onClick={() => void handlePolishWithLocalAi()}
-                    >
-                      {isPolishingAi
-                        ? "Refining wording in your browser..."
-                        : "Generate Wording Suggestion"}
-                    </Button>
-
-                    {aiError && <ToastBanner variant="error" title={aiError} />}
-
-                    {aiPreviewBody && (
-                      <div className="space-y-3 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4">
-                        <p className="font-mono text-[10px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
-                          Suggested wording (review facts before applying)
-                        </p>
-                        <p className="whitespace-pre-wrap text-xs text-[var(--ds-text)]">
-                          {aiPreviewBody}
-                        </p>
-                        <div className="flex gap-2">
-                          <Button
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            onClick={() => {
-                              setBody(aiPreviewBody);
-                              setAiPreviewBody(null);
-                            }}
-                          >
-                            Apply Suggestion
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setAiPreviewBody(null)}
-                          >
-                            Discard
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
                 )}
               </Card>
             </div>

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -596,14 +595,8 @@ export default function StartPage() {
               )}
 
               {saveSuccess && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                  <span>Your background has been saved.</span>
-                  <Link
-                    href="/people"
-                    className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-800"
-                  >
-                    Continue to Step 2: Find People →
-                  </Link>
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                  Your background has been saved.
                 </div>
               )}
 

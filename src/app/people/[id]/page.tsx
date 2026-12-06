@@ -121,25 +121,29 @@ function FounderProfileContent() {
 
   async function toggleShortlist() {
     if (!founder) return;
+    const wasShortlisted = isShortlisted;
+    setIsShortlisted(!wasShortlisted);
     setShortlistPending(true);
     try {
       const res = await fetch(
-        isShortlisted
+        wasShortlisted
           ? `/api/shortlist?founder_id=${encodeURIComponent(founder.id)}`
           : "/api/shortlist",
         {
-          method: isShortlisted ? "DELETE" : "POST",
-          headers: isShortlisted
+          method: wasShortlisted ? "DELETE" : "POST",
+          headers: wasShortlisted
             ? undefined
             : { "Content-Type": "application/json" },
-          body: isShortlisted
+          body: wasShortlisted
             ? undefined
             : JSON.stringify({ founder_id: founder.id }),
         }
       );
-      if (res.ok) {
-        setIsShortlisted((prev) => !prev);
+      if (!res.ok) {
+        setIsShortlisted(wasShortlisted);
       }
+    } catch {
+      setIsShortlisted(wasShortlisted);
     } finally {
       setShortlistPending(false);
     }

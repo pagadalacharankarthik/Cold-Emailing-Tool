@@ -198,31 +198,47 @@ export default function PeoplePage() {
   }, [filteredMatches, safePage]);
 
   async function toggleShortlist(founderId: string) {
-    const isShortlisted = shortlistedIds.has(founderId);
+    const wasShortlisted = shortlistedIds.has(founderId);
+    // Optimistic instant UI update
+    setShortlistedIds((prev) => {
+      const next = new Set(prev);
+      if (wasShortlisted) next.delete(founderId);
+      else next.add(founderId);
+      return next;
+    });
     setShortlistPendingId(founderId);
+
     try {
       const res = await fetch(
-        isShortlisted
+        wasShortlisted
           ? `/api/shortlist?founder_id=${encodeURIComponent(founderId)}`
           : "/api/shortlist",
         {
-          method: isShortlisted ? "DELETE" : "POST",
-          headers: isShortlisted
+          method: wasShortlisted ? "DELETE" : "POST",
+          headers: wasShortlisted
             ? undefined
             : { "Content-Type": "application/json" },
-          body: isShortlisted
+          body: wasShortlisted
             ? undefined
             : JSON.stringify({ founder_id: founderId }),
         }
       );
-      if (res.ok) {
+      if (!res.ok) {
+        // Revert on error
         setShortlistedIds((prev) => {
           const next = new Set(prev);
-          if (isShortlisted) next.delete(founderId);
-          else next.add(founderId);
+          if (wasShortlisted) next.add(founderId);
+          else next.delete(founderId);
           return next;
         });
       }
+    } catch {
+      setShortlistedIds((prev) => {
+        const next = new Set(prev);
+        if (wasShortlisted) next.add(founderId);
+        else next.delete(founderId);
+        return next;
+      });
     } finally {
       setShortlistPendingId(null);
     }
