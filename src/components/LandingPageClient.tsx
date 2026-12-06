@@ -362,126 +362,123 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
         <div className="absolute -top-32 left-1/4 h-[26rem] w-[26rem] rounded-full bg-[#0F7B6C]/10 blur-[120px]" />
         <div className="absolute top-1/3 right-1/6 h-[22rem] w-[22rem] rounded-full bg-[#FF6B4A]/10 blur-[120px]" />
       </div>
-      {/* 1. STICKY NAV */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 rounded-xl px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-xs font-bold tracking-tight text-[var(--primary-ink)]">
-              FR
-            </span>
-            <span className="text-sm font-semibold tracking-tight">
-              FounderReach India
-            </span>
-          </Link>
-
-          <nav
-            aria-label="Primary"
-            className="hidden items-center gap-6 text-sm font-medium text-[var(--muted)] md:flex"
-          >
-            <a href="#how-it-works" className="transition hover:text-[var(--ink)]">
-              How it works
-            </a>
-            <a href="#features" className="transition hover:text-[var(--ink)]">
-              Features
-            </a>
-            <a href="#faq" className="transition hover:text-[var(--ink)]">
-              FAQ
-            </a>
-          </nav>
-
-          <div className="hidden items-center gap-2.5 md:flex">
-            <ThemeToggleButton />
+      {/* 1. STICKY GLASSY NAV */}
+      <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex h-14 items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--ds-surface-glass)] px-4 shadow-[var(--shadow-card)] backdrop-blur-xl sm:h-16 sm:px-5">
             <Link
-              href="/login"
-              className="rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--muted)] transition hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              href="/"
+              className="flex items-center gap-2.5 rounded-xl px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
-              Log in
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-xs font-bold tracking-tight text-[var(--primary-ink)]">
+                FR
+              </span>
+              <span className="text-sm font-semibold tracking-tight">
+                FounderReach India
+              </span>
             </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            >
-              Get started
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
 
-          <div className="flex items-center gap-2 md:hidden">
-            <ThemeToggleButton />
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
-              aria-expanded={mobileMenuOpen}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--ink)]"
+            <nav
+              aria-label="Primary"
+              className="hidden items-center gap-6 text-sm font-medium text-[var(--muted)] md:flex"
             >
-              <Menu className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Menu Drawer (Focus-trapped) */}
-        {mobileMenuOpen && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mobile navigation"
-            ref={mobileDrawerRef}
-            className="fixed inset-0 z-50 flex flex-col bg-[var(--bg)] p-6 md:hidden"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">FounderReach India</span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="mt-8 flex flex-col gap-4 text-lg font-medium">
-              <a
-                href="#how-it-works"
-                onClick={() => setMobileMenuOpen(false)}
-                className="border-b border-[var(--border)] pb-3"
-              >
+              <a href="#how-it-works" className="transition hover:text-[var(--ink)]">
                 How it works
               </a>
-              <a
-                href="#features"
-                onClick={() => setMobileMenuOpen(false)}
-                className="border-b border-[var(--border)] pb-3"
-              >
+              <a href="#features" className="transition hover:text-[var(--ink)]">
                 Features
               </a>
-              <a
-                href="#faq"
-                onClick={() => setMobileMenuOpen(false)}
-                className="border-b border-[var(--border)] pb-3"
-              >
+              <a href="#faq" className="transition hover:text-[var(--ink)]">
                 FAQ
               </a>
+            </nav>
+
+            <div className="hidden items-center gap-2.5 md:flex">
+              <ThemeToggleButton />
               <Link
                 href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--card)] py-3 text-center text-sm font-semibold"
+                className="rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--muted)] transition hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               >
                 Log in
               </Link>
               <Link
                 href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-xl bg-[var(--primary)] py-3 text-center text-sm font-semibold text-[var(--primary-ink)]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               >
                 Get started
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
+
+            <div className="flex items-center gap-2 md:hidden">
+              <ThemeToggleButton />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={mobileMenuOpen}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)]/80 text-[var(--ink)] transition hover:border-[var(--primary)]"
+              >
+                {mobileMenuOpen ? (
+                  <X className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Menu className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
-        )}
+
+          {/* Mobile Glassy Dropdown Menu (Focus-trapped, anchored cleanly under navbar) */}
+          {mobileMenuOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile navigation"
+              ref={mobileDrawerRef}
+              className="animate-scale-in mt-2 rounded-2xl border border-[var(--border)] bg-[var(--ds-surface-glass)] p-4 shadow-xl backdrop-blur-xl md:hidden"
+            >
+              <nav className="flex flex-col gap-1 text-sm font-medium">
+                <a
+                  href="#how-it-works"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                >
+                  How it works
+                </a>
+                <a
+                  href="#features"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                >
+                  Features
+                </a>
+                <a
+                  href="#faq"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                >
+                  FAQ
+                </a>
+              </nav>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-[var(--border)] pt-3">
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl border border-[var(--border)] bg-[var(--card)] py-2.5 text-center text-sm font-semibold text-[var(--ink)]"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl bg-[var(--primary)] py-2.5 text-center text-sm font-semibold text-[var(--primary-ink)]"
+                >
+                  Get started
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
       </header>
 
       <main>
