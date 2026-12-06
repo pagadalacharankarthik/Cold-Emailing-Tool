@@ -5,6 +5,11 @@ export const metadata: Metadata = {
   title: "FounderReach India | Cold Outreach for Indian Startups",
   description:
     "Match with Indian startup founders based on real background overlaps, write personalised emails, and track outreach.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
