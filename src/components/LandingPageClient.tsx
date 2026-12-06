@@ -6,8 +6,8 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  Clock,
   FileText,
+  Heart,
   ListChecks,
   Mail,
   Menu,
@@ -1064,35 +1064,124 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
         </section>
       </main>
 
-      <footer className="border-t border-[var(--border)] bg-[var(--card)] py-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-[var(--muted)] sm:px-6">
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--primary)] text-[10px] font-bold text-[var(--primary-ink)]">
-              FR
-            </span>
-            <span className="font-medium text-[var(--ink)]">
-              FounderReach India
-            </span>
+      <footer className="border-t border-[var(--border)] bg-[var(--card)] py-12 sm:py-14">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
+            {/* Brand column */}
+            <div className="lg:col-span-5">
+              <Link href="/" className="inline-flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-xs font-bold text-[var(--primary-ink)]">
+                  FR
+                </span>
+                <span className="font-display text-base font-semibold text-[var(--ink)]">
+                  FounderReach India
+                </span>
+              </Link>
+              <p className="mt-3 max-w-sm text-xs leading-relaxed text-[var(--muted)]">
+                Match with Indian startup founders on verified background
+                overlaps, write short fact-grounded emails, and track outreach
+                from your own inbox.
+              </p>
+              <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink)]">
+                <span>Built with</span>
+                <Heart
+                  className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]"
+                  aria-hidden="true"
+                />
+                <span>for Indian startups</span>
+              </p>
+            </div>
+
+            {/* Product column */}
+            <div className="lg:col-span-2">
+              <p className="font-mono text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                Product
+              </p>
+              <ul className="mt-3 space-y-2.5 text-xs text-[var(--muted)]">
+                <li>
+                  <a href="#how-it-works" className="transition hover:text-[var(--ink)]">
+                    How it works
+                  </a>
+                </li>
+                <li>
+                  <a href="#features" className="transition hover:text-[var(--ink)]">
+                    Features
+                  </a>
+                </li>
+                <li>
+                  <a href="#faq" className="transition hover:text-[var(--ink)]">
+                    FAQ
+                  </a>
+                </li>
+                <li>
+                  <Link href="/login" className="transition hover:text-[var(--ink)]">
+                    Get started
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Legal column */}
+            <div className="lg:col-span-2">
+              <p className="font-mono text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                Legal
+              </p>
+              <ul className="mt-3 space-y-2.5 text-xs text-[var(--muted)]">
+                <li>
+                  <Link href="/privacy" className="transition hover:text-[var(--ink)]">
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/terms" className="transition hover:text-[var(--ink)]">
+                    Terms of Use
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Contact column */}
+            <div className="lg:col-span-3">
+              <p className="font-mono text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                Contact
+              </p>
+              <div className="mt-3 space-y-2 text-xs text-[var(--muted)]">
+                <p className="font-medium text-[var(--ink)]">
+                  Pagadala Charan Karthik
+                </p>
+                <p>
+                  <button
+                    type="button"
+                    onClick={() => setContactOpen(true)}
+                    className="font-mono text-[11px] text-[var(--primary)] hover:underline"
+                  >
+                    pagadalakarthik251@gmail.com
+                  </button>
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setContactOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--primary)]"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+                    Contact support
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <Link href="/privacy" className="hover:text-[var(--ink)]">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-[var(--ink)]">
-              Terms
-            </Link>
-            <button
-              type="button"
-              onClick={() => setContactOpen(true)}
-              className="inline-flex items-center gap-1 hover:text-[var(--ink)]"
-            >
-              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-              Contact
-            </button>
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              Built for Indian startups
-            </span>
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs text-[var(--muted)]">
+            <p>© 2026 FounderReach India. All rights reserved.</p>
+            <p className="inline-flex items-center gap-1.5">
+              <span>Made with</span>
+              <Heart
+                className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]"
+                aria-hidden="true"
+              />
+              <span>in India</span>
+            </p>
           </div>
         </div>
       </footer>
