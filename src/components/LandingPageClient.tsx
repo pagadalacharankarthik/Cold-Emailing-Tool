@@ -18,6 +18,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { ContactSupportModal } from "./ContactSupportModal";
 import { ThemeToggleButton } from "./ThemeToggle";
 
 interface LandingStats {
@@ -335,6 +336,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
 
   // 7. FAQ Accordion
   const [openFaq, setOpenFaq] = React.useState<number | null>(0);
+  const [contactOpen, setContactOpen] = React.useState(false);
 
   // 8. Magnetic CTA
   const [ctaOffset, setCtaOffset] = React.useState({ x: 0, y: 0 });
@@ -1079,13 +1081,14 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
             <Link href="/terms" className="hover:text-[var(--ink)]">
               Terms
             </Link>
-            <a
-              href="mailto:pagadalakarthik251@gmail.com"
+            <button
+              type="button"
+              onClick={() => setContactOpen(true)}
               className="inline-flex items-center gap-1 hover:text-[var(--ink)]"
             >
               <Mail className="h-3.5 w-3.5" aria-hidden="true" />
               Contact
-            </a>
+            </button>
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               Built for Indian startups
@@ -1093,6 +1096,10 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
           </div>
         </div>
       </footer>
+      <ContactSupportModal
+        open={contactOpen}
+        onClose={() => setContactOpen(false)}
+      />
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { ContactSupportModal } from "./ContactSupportModal";
 import { ProductTour } from "./ProductTour";
 import { ThemeToggleButton } from "./ThemeToggle";
 
@@ -104,6 +105,7 @@ export function AppShell({
 
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  const [contactOpen, setContactOpen] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [paletteQuery, setPaletteQuery] = React.useState("");
   const [paletteFounders, setPaletteFounders] = React.useState<
@@ -470,14 +472,18 @@ export function AppShell({
                     </span>
                     <kbd className="font-mono text-[10px] text-[var(--muted)]">?</kbd>
                   </button>
-                  <a
-                    href="mailto:pagadalakarthik251@gmail.com"
+                  <button
+                    type="button"
                     role="menuitem"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      setContactOpen(true);
+                    }}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
                   >
                     <Mail className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
                     Contact support
-                  </a>
+                  </button>
                 </div>
               )}
             </div>
@@ -664,6 +670,10 @@ export function AppShell({
           </div>
         </div>
       )}
+      <ContactSupportModal
+        open={contactOpen}
+        onClose={() => setContactOpen(false)}
+      />
       <ProductTour />
     </div>
   );
