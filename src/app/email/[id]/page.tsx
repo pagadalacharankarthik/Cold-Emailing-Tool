@@ -12,7 +12,6 @@ import {
 } from "react";
 import {
   ArrowLeft,
-  ArrowRight,
   Check,
   Copy,
   ExternalLink,
@@ -366,13 +365,6 @@ function EmailReviewContent() {
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to Profile View
-          </Link>
-          <Link
-            href="/tracker"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-400 hover:underline"
-          >
-            Go to Step 5: Track Outreach
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
 

@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ChevronDown,
   Compass,
   FileText,
   LayoutDashboard,
@@ -65,8 +64,6 @@ export function AppShell({
   const [resolvedEmail, setResolvedEmail] = React.useState<string | null>(
     userEmail
   );
-  const [menuOpen, setMenuOpen] = React.useState(false);
-  const menuRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (userEmail) return;
@@ -85,16 +82,6 @@ export function AppShell({
     };
   }, [userEmail]);
 
-  React.useEffect(() => {
-    function handleOutsideClick(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, []);
-
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
@@ -108,7 +95,6 @@ export function AppShell({
     } catch {
       // Ignore sign-out errors in preview shell
     }
-    setMenuOpen(false);
     router.push("/login");
     router.refresh();
   }
@@ -258,51 +244,15 @@ export function AppShell({
               )}
             </button>
 
-            <div className="relative" ref={menuRef}>
-              <button
-                type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                aria-expanded={menuOpen}
-                aria-haspopup="menu"
-                className="flex h-9 items-center gap-2 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs font-medium text-[var(--ds-text)] transition hover:border-[var(--ds-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-500/20 text-violet-300 [.ds-root[data-theme='light']_&]:text-violet-700">
-                  <User className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <span className="hidden max-w-[150px] truncate sm:inline">
-                  {resolvedEmail ?? "Account"}
-                </span>
-                <ChevronDown
-                  className="h-3.5 w-3.5 text-[var(--ds-text-subtle)]"
-                  aria-hidden="true"
-                />
-              </button>
-
-              {menuOpen && (
-                <div
-                  role="menu"
-                  className="ds-glass animate-scale-in absolute right-0 mt-2 w-56 rounded-xl p-1.5 shadow-xl"
-                >
-                  <div className="border-b border-[var(--ds-border)] px-3 py-2">
-                    <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
-                      Signed in as
-                    </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[var(--ds-text)]">
-                      {resolvedEmail ?? "Signed-in user"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleSignOut}
-                    className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--ds-text-muted)] transition hover:bg-[var(--ds-surface-2)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
-                  >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Log out</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              aria-label="Log out"
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3 text-xs font-medium text-[var(--ds-text-muted)] transition hover:border-[var(--ds-border-strong)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)] md:hidden"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Log out</span>
+            </button>
           </div>
         </header>
 
