@@ -4,17 +4,20 @@ import { Suspense } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 async function LandingGate() {
+  let isAuthenticated = false;
   try {
     const supabase = await createSupabaseServerClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (user) {
-      redirect("/start");
-    }
+    isAuthenticated = Boolean(user);
   } catch {
     // Render landing page if auth check is unavailable
+  }
+
+  if (isAuthenticated) {
+    redirect("/start");
   }
 
   return (
