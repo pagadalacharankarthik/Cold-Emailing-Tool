@@ -32,11 +32,11 @@ export function HeaderNav() {
 
   async function handleLogout() {
     setIsSigningOut(true);
+    setIsSignedIn(false);
     try {
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.signOut();
-      setIsSignedIn(false);
-      router.push("/");
+      router.push("/login");
       router.refresh();
     } finally {
       setIsSigningOut(false);
