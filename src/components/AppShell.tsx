@@ -51,6 +51,8 @@ interface AppShellProps {
   showSearch?: boolean;
 }
 
+let cachedUserEmail: string | null = null;
+
 export function AppShell({
   children,
   activeNav,
@@ -62,17 +64,21 @@ export function AppShell({
   const router = useRouter();
   const [theme, setTheme] = React.useState<"dark" | "light">("dark");
   const [resolvedEmail, setResolvedEmail] = React.useState<string | null>(
-    userEmail
+    userEmail ?? cachedUserEmail
   );
 
   React.useEffect(() => {
-    if (userEmail) return;
+    if (userEmail) {
+      cachedUserEmail = userEmail;
+      return;
+    }
     let active = true;
     const supabase = createSupabaseBrowserClient();
     supabase.auth
       .getUser()
       .then(({ data }) => {
         if (active && data.user?.email) {
+          cachedUserEmail = data.user.email;
           setResolvedEmail(data.user.email);
         }
       })
@@ -89,6 +95,7 @@ export function AppShell({
   }
 
   async function handleSignOut() {
+    cachedUserEmail = null;
     try {
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.signOut();
@@ -197,7 +204,7 @@ export function AppShell({
                   Profile
                 </p>
                 <p className="truncate text-xs font-medium text-[var(--ds-text)]">
-                  {resolvedEmail ?? "Signed-in user"}
+                  {resolvedEmail ?? "\u00A0"}
                 </p>
               </div>
             </div>
