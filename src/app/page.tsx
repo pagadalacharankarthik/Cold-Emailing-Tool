@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowRight, ListChecks, Mail, Sparkles, Users } from "lucide-react";
+import { ArrowRight, ListChecks, Mail, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,8 +43,8 @@ async function LandingGate() {
             href="/"
             className="flex items-center gap-2.5 rounded-xl px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
           >
-            <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-white shadow-[0_6px_20px_-4px_rgba(124,58,237,0.6)]">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold tracking-tight text-white shadow-[0_6px_20px_-4px_rgba(124,58,237,0.6)]">
+              FR
             </span>
             <span className="text-sm font-semibold tracking-tight text-[var(--ds-text)]">
               FounderReach India

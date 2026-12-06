@@ -11,7 +11,6 @@ import {
   LogOut,
   Mail,
   Moon,
-  Sparkles,
   Sun,
   User,
   Users,
@@ -137,8 +136,8 @@ export function AppShell({
           href="/"
           className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
         >
-          <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-white shadow-[0_6px_20px_-4px_rgba(124,58,237,0.6)]">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold tracking-tight text-white shadow-[0_6px_20px_-4px_rgba(124,58,237,0.6)]">
+            FR
           </span>
           <div className="flex flex-col">
             <span className="text-sm font-semibold tracking-tight text-[var(--ds-text)]">
@@ -225,8 +224,8 @@ export function AppShell({
         {/* Top Bar */}
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[var(--ds-border)] bg-[var(--ds-bg)]/80 px-4 backdrop-blur-xl sm:px-6">
           <div className="flex items-center gap-3 md:hidden">
-            <span className="ds-gradient-primary flex h-7 w-7 items-center justify-center rounded-lg text-white">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="ds-gradient-primary flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold tracking-tight text-white">
+              FR
             </span>
             <span className="text-sm font-semibold tracking-tight text-[var(--ds-text)]">
               FounderReach

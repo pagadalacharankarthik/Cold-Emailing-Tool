@@ -6,9 +6,16 @@
     </linearGradient>
   </defs>
   <rect width="32" height="32" rx="9" fill="url(#frGrad)" />
-  <path
-    d="M16 6.5L18.1 12.9L24.5 15L18.1 17.1L16 23.5L13.9 17.1L7.5 15L13.9 12.9L16 6.5Z"
+  <text
+    x="16"
+    y="21"
+    text-anchor="middle"
+    font-family="system-ui, -apple-system, sans-serif"
+    font-size="13"
+    font-weight="800"
+    letter-spacing="-0.4"
     fill="#FFFFFF"
-  />
-  <circle cx="22.5" cy="9.5" r="1.4" fill="#FFFFFF" fill-opacity="0.85" />
+  >
+    FR
+  </text>
 </svg>

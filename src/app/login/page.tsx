@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
-import { Check, Eye, EyeOff, Mail, Sparkles } from "lucide-react";
+import { Check, Eye, EyeOff, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ToastBanner } from "@/components/ui/toast";
@@ -278,8 +278,8 @@ function LoginForm() {
             href="/"
             className="flex items-center gap-2.5 rounded-xl px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
           >
-            <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-white">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold tracking-tight text-white">
+              FR
             </span>
             <span className="text-sm font-semibold tracking-tight text-[var(--ds-text)]">
               FounderReach India

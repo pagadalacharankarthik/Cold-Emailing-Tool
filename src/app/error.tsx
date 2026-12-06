@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, RefreshCw, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeft, RefreshCw } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -17,8 +17,8 @@ export default function GlobalError({
       <header className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-white">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold tracking-tight text-white">
+              FR
             </span>
             <span className="text-sm font-semibold tracking-tight text-[var(--ds-text)]">
               FounderReach India
