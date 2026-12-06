@@ -160,7 +160,7 @@ function FounderProfileContent() {
         {!isLoading && !errorMessage && founder && startup && (
           <>
             {/* Founder Header & Overlap Summary */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <section className="animate-fade-up rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
                 <div>
                   <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
@@ -237,7 +237,7 @@ function FounderProfileContent() {
             </section>
 
             {/* Founder Experience & Startup Details */}
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="animate-fade-up-delay-1 grid gap-6 md:grid-cols-2">
               <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
                 <h2 className="text-base font-semibold text-slate-900">
                   Founder Background

@@ -10,6 +10,7 @@ import {
   type EmailDraft,
   type TemplateVariant,
 } from "@/lib/email-template";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { FounderMatch } from "@/lib/match";
 import type { Founder, OutreachRecord, Startup, UserProfile } from "@/lib/types";
 
@@ -75,7 +76,19 @@ function EmailReviewContent() {
         if (cancelled) return;
 
         const cachedEmail = window.localStorage.getItem(EMAIL_STORAGE_KEY);
-        if (cachedEmail) setSelfEmail(cachedEmail);
+        if (cachedEmail) {
+          setSelfEmail(cachedEmail);
+        } else {
+          const supabase = createSupabaseBrowserClient();
+          supabase.auth
+            .getUser()
+            .then(({ data }) => {
+              if (!cancelled && data.user?.email) {
+                setSelfEmail(data.user.email);
+              }
+            })
+            .catch(() => {});
+        }
 
         const loadedFounder = json.founder ?? null;
         const loadedStartup = json.startup ?? null;
@@ -188,7 +201,7 @@ function EmailReviewContent() {
 
     const trimmedEmail = selfEmail.trim().toLowerCase();
     if (!trimmedEmail) {
-      setActionError("Enter your own email address before sending a test.");
+      setActionError("Enter your email address before sending a preview.");
       return;
     }
     if (!confirmSelfChecked) {
@@ -219,18 +232,18 @@ function EmailReviewContent() {
         error?: string;
       };
       if (!res.ok) {
-        setActionError(json.error ?? "Failed to send test email.");
+        setActionError(json.error ?? "Failed to send preview email.");
         return;
       }
       if (json.outreach) setSavedOutreach(json.outreach);
       setActionSuccess(
-        `Test email sent to ${json.sentTo ?? trimmedEmail} and recorded as "sent" in outreach.`
+        `Preview copy sent to ${json.sentTo ?? trimmedEmail} and recorded in your tracker.`
       );
     } catch (err) {
       setActionError(
         err instanceof Error
           ? err.message
-          : "Network error while sending test email."
+          : "Network error while sending preview email."
       );
     } finally {
       setIsSendingTest(false);
@@ -324,7 +337,7 @@ function EmailReviewContent() {
         {!isLoading && !errorMessage && founder && startup && profile && match && (
           <>
             {/* Header & Real Overlaps */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <section className="animate-fade-up rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
@@ -386,7 +399,7 @@ function EmailReviewContent() {
             </section>
 
             {/* Editable Subject & Body */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <section className="animate-fade-up-delay-1 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="space-y-4">
                 <div>
                   <label
@@ -459,16 +472,17 @@ function EmailReviewContent() {
               </div>
             </section>
 
-            {/* Test Send to Myself */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            {/* Preview Send to Myself */}
+            <section className="animate-fade-up-delay-2 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="border-b border-slate-100 pb-3">
                 <h2 className="text-base font-semibold text-slate-900">
-                  Send Test Email to Myself
+                  Send Preview to My Inbox
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  Real founders are <strong>never</strong> contacted from this
-                  tool. Preview emails can only be sent to your own confirmed
-                  email address.
+                  Send a formatted copy to your own signed-in email to review
+                  before emailing the founder via{" "}
+                  <strong>Open in mail app</strong> or <strong>Copy</strong>.
+                  Founders are never contacted automatically.
                 </p>
               </div>
 
@@ -510,11 +524,11 @@ function EmailReviewContent() {
                     type="button"
                     disabled={isSendingTest}
                     onClick={handleSendTestToMyself}
-                    className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+                    className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-60"
                   >
                     {isSendingTest
-                      ? "Sending Test Email..."
-                      : "Send test to myself"}
+                      ? "Sending Preview..."
+                      : "Send Preview to My Inbox"}
                   </button>
                 </div>
 

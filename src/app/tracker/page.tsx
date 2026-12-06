@@ -293,8 +293,8 @@ export default function TrackerPage() {
               No outreach tracked yet
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-              Pick a founder from your ranked matches, review or customize their
-              personalised draft, and save or test-send it to start tracking.
+              Pick a founder from your ranked matches, customize their
+              personalised draft, and save or send a preview to start tracking.
             </p>
             <Link
               href="/people"

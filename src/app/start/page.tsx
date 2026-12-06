@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -27,6 +28,7 @@ const CITY_SUGGESTIONS = [
 ];
 
 export default function StartPage() {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState("");
@@ -234,7 +236,7 @@ export default function StartPage() {
     setSaveSuccess(false);
   }
 
-  async function handleSaveProfile() {
+  async function handleSaveProfile(redirectToStep2 = false) {
     setSaveError(null);
     setSaveSuccess(false);
 
@@ -264,6 +266,9 @@ export default function StartPage() {
       }
 
       setSaveSuccess(true);
+      if (redirectToStep2) {
+        router.push("/people");
+      }
     } catch (err) {
       setSaveError(
         err instanceof Error
@@ -301,7 +306,7 @@ export default function StartPage() {
         </div>
 
         {/* Upload / Extract Card */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="animate-fade-up rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <div
             onDragOver={(event) => {
               event.preventDefault();
@@ -466,7 +471,7 @@ export default function StartPage() {
                     htmlFor="profile-email"
                     className="block text-sm font-medium text-slate-800"
                   >
-                    Your Email (for test previews)
+                    Your Email
                   </label>
                   <input
                     id="profile-email"
@@ -564,14 +569,23 @@ export default function StartPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
                 <button
                   type="button"
                   disabled={isSaving}
-                  onClick={handleSaveProfile}
-                  className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => handleSaveProfile(false)}
+                  className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSaving ? "Saving..." : "Save Profile"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => handleSaveProfile(true)}
+                  className="rounded-xl bg-indigo-600 px-7 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 hover:shadow-md active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSaving ? "Saving..." : "Save & Continue to Step 2: Find Founders →"}
                 </button>
               </div>
             </div>

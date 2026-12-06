@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
 
     if (!EMAIL_REGEX.test(recipientEmail)) {
       return NextResponse.json(
-        { error: "Enter a valid email address of your own for test sending." },
+        { error: "Enter a valid personal email address for your preview." },
         { status: 400 }
       );
     }
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Please confirm your own email address before sending. Sending to anyone else is blocked.",
+            "Please confirm your own email address before sending a preview.",
         },
         { status: 403 }
       );
@@ -73,17 +73,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Hard rule: if TEST_RECIPIENT_EMAIL is configured, lock strictly to it.
-    const envSelfEmail = process.env.TEST_RECIPIENT_EMAIL?.trim().toLowerCase();
-    if (envSelfEmail && !isPlaceholder(envSelfEmail)) {
-      if (recipientEmail !== envSelfEmail) {
-        return NextResponse.json(
-          {
-            error: `Blocked: test previews can only be sent to your configured personal address (${envSelfEmail}). Other recipients are not allowed.`,
-          },
-          { status: 403 }
-        );
-      }
+    // Security rule: preview emails can only go to the logged-in user's own email
+    // (never to founders/startups or arbitrary third-party addresses).
+    const accountEmail = user.email?.trim().toLowerCase();
+    if (accountEmail && recipientEmail !== accountEmail) {
+      return NextResponse.json(
+        {
+          error: `Preview copies can only be sent to your signed-in email (${accountEmail}). To email the founder directly, use Copy or Open in mail app.`,
+        },
+        { status: 403 }
+      );
     }
 
     // Hard rule: NEVER allow emailing any founder email or startup domain in the database.
@@ -135,14 +134,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Without TEST_RECIPIENT_EMAIL set, restrict test sends strictly to the sender's own address.
-    if (
-      (!envSelfEmail || isPlaceholder(envSelfEmail)) &&
-      recipientEmail !== smtpUser.toLowerCase()
-    ) {
+    // Without a signed-in email on the user record, require matching SMTP_USER.
+    if (!accountEmail && recipientEmail !== smtpUser.toLowerCase()) {
       return NextResponse.json(
         {
-          error: `Blocked: test previews can only be sent to your own email address (${smtpUser.toLowerCase()}).`,
+          error: `Preview copies can only be sent to your own email address (${smtpUser.toLowerCase()}).`,
         },
         { status: 403 }
       );
@@ -164,8 +160,8 @@ export async function POST(request: NextRequest) {
     await transporter.sendMail({
       from: smtpUser,
       to: recipientEmail,
-      subject: `[TEST SEND · ${founderLabel}] ${subject}`,
-      text: `--- TEST SEND TO YOURSELF (Real founder was NOT emailed) ---\nDraft preview for: ${founderLabel}\n\n${body}`,
+      subject: `[Draft Preview · ${founderLabel}] ${subject}`,
+      text: `Draft preview for ${founderLabel} (sent to your inbox so you can review formatting before emailing via your mail client):\n\n${body}`,
     });
 
     const { data: outreachRow, error: outreachError } = await supabase

@@ -254,7 +254,7 @@ function LoginForm() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+      <div className="animate-fade-up rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="text-center">
           <h1 className="text-xl font-bold text-slate-900">
             {mode === "signin" ? "Sign in to your account" : "Create your account"}
