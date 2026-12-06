@@ -1,3 +1,5 @@
+export type FactSourceHint = "cv" | "keyword" | "manual";
+
 export interface ExtractedProfile {
   name: string;
   email: string;
@@ -6,6 +8,12 @@ export interface ExtractedProfile {
   skills: string[];
   interests: string[];
   city: string;
+  hints?: {
+    education: Record<string, FactSourceHint>;
+    companies: Record<string, FactSourceHint>;
+    skills: Record<string, FactSourceHint>;
+    interests: Record<string, FactSourceHint>;
+  };
 }
 
 interface KeywordEntry {
@@ -449,6 +457,15 @@ export function extractProfileFromText(rawText: string): ExtractedProfile {
   const interests = matchDictionary(text, INTEREST_SECTORS);
   const cities = matchDictionary(text, CITIES);
 
+  const eduHints: Record<string, FactSourceHint> = {};
+  for (const item of education) eduHints[item] = "cv";
+  const compHints: Record<string, FactSourceHint> = {};
+  for (const item of companies) compHints[item] = "cv";
+  const skillHints: Record<string, FactSourceHint> = {};
+  for (const item of skills) skillHints[item] = "cv";
+  const interestHints: Record<string, FactSourceHint> = {};
+  for (const item of interests) interestHints[item] = "keyword";
+
   return {
     name: extractName(text),
     email: extractEmail(text),
@@ -457,5 +474,11 @@ export function extractProfileFromText(rawText: string): ExtractedProfile {
     skills,
     interests,
     city: cities[0] ?? "",
+    hints: {
+      education: eduHints,
+      companies: compHints,
+      skills: skillHints,
+      interests: interestHints,
+    },
   };
 }

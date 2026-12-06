@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   Compass,
   FileText,
+  LayoutDashboard,
   ListChecks,
   LogOut,
   Mail,
@@ -21,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { CommandSearchInput } from "./ui/command-search";
 
 export interface NavItem {
-  key: "start" | "people" | "emails" | "tracker" | "explore";
+  key: "dashboard" | "start" | "people" | "emails" | "tracker" | "explore";
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -29,6 +30,7 @@ export interface NavItem {
 }
 
 const SIDEBAR_ITEMS: NavItem[] = [
+  { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { key: "start", label: "Start", href: "/start", icon: FileText, badge: "01" },
   { key: "people", label: "People", href: "/people", icon: Users, badge: "02" },
   { key: "emails", label: "Emails", href: "/email", icon: Mail, badge: "04" },
@@ -39,7 +41,7 @@ const SIDEBAR_ITEMS: NavItem[] = [
     icon: ListChecks,
     badge: "05",
   },
-  { key: "explore", label: "Explore", href: "/people?view=explore", icon: Compass },
+  { key: "explore", label: "Explore", href: "/explore", icon: Compass },
 ];
 
 interface AppShellProps {
@@ -59,12 +61,31 @@ export function AppShell({
   onSearchChange,
   showSearch = true,
 }: AppShellProps) {
-  const pathname = usePathname();
   const router = useRouter();
   const [theme, setTheme] = React.useState<"dark" | "light">("dark");
+  const [resolvedEmail, setResolvedEmail] = React.useState<string | null>(
+    userEmail
+  );
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [localSearch, setLocalSearch] = React.useState(searchValue);
   const menuRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (userEmail) return;
+    let active = true;
+    const supabase = createSupabaseBrowserClient();
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (active && data.user?.email) {
+          setResolvedEmail(data.user.email);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [userEmail]);
 
   React.useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
@@ -95,9 +116,7 @@ export function AppShell({
   }
 
   function isItemActive(item: NavItem): boolean {
-    if (activeNav) return activeNav === item.key;
-    if (item.key === "explore") return false;
-    return pathname === item.href || pathname.startsWith(`${item.href}/`);
+    return activeNav === item.key;
   }
 
   const effectiveSearch = onSearchChange ? searchValue : localSearch;
@@ -249,7 +268,7 @@ export function AppShell({
                   <User className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
                 <span className="hidden max-w-[150px] truncate sm:inline">
-                  {userEmail ?? "founder@demo.in"}
+                  {resolvedEmail ?? "Account"}
                 </span>
                 <ChevronDown
                   className="h-3.5 w-3.5 text-[var(--ds-text-subtle)]"
@@ -267,7 +286,7 @@ export function AppShell({
                       Signed in as
                     </p>
                     <p className="mt-0.5 truncate text-xs font-medium text-[var(--ds-text)]">
-                      {userEmail ?? "founder@demo.in"}
+                      {resolvedEmail ?? "Signed-in user"}
                     </p>
                   </div>
                   <button

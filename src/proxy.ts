@@ -1,7 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_PREFIXES = ["/start", "/people", "/email", "/tracker"];
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/start",
+  "/people",
+  "/email",
+  "/tracker",
+  "/explore",
+];
 
 function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(

@@ -10,7 +10,8 @@
     "test": "tsx --test src/lib/match.test.ts src/lib/email-template.test.ts src/lib/email-check-helpers.test.ts src/lib/outreach-helpers.test.ts",
     "import": "tsx scripts/import.ts",
     "email-check": "tsx scripts/email_check.ts",
-    "test-rls": "tsx scripts/test_rls.ts"
+    "test-rls": "tsx scripts/test_rls.ts",
+    "verify-e2e": "tsx scripts/verify_e2e.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -23,7 +24,8 @@
     "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwind-merge": "^3.7.3"
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

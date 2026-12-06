@@ -1,20 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Stepper } from "@/components/Stepper";
+import { useParams, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  ExternalLink,
+  Mail,
+  Send,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { StepProgress } from "@/components/StepProgress";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToastBanner } from "@/components/ui/toast";
 import {
   countWords,
   generateEmailVariants,
   type EmailDraft,
   type TemplateVariant,
 } from "@/lib/email-template";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { FounderMatch } from "@/lib/match";
 import type { Founder, OutreachRecord, Startup, UserProfile } from "@/lib/types";
-
-const EMAIL_STORAGE_KEY = "cold_outreach_user_email";
+import { cn } from "@/lib/utils";
 
 interface FounderEmailResponse {
   founder?: Founder;
@@ -25,9 +48,25 @@ interface FounderEmailResponse {
   error?: string;
 }
 
+interface QuotaResponse {
+  remainingToday?: number;
+  dailyLimit?: number;
+  userEmail?: string | null;
+}
+
+function emailStatusBadgeVariant(
+  status: string | undefined
+): "success" | "warning" | "default" {
+  if (status === "verified") return "success";
+  if (status === "risky") return "warning";
+  return "default";
+}
+
 function EmailReviewContent() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const founderId = params?.id ?? "";
+  const isFollowUpMode = searchParams.get("followup") === "1";
 
   const [founder, setFounder] = useState<Founder | null>(null);
   const [startup, setStartup] = useState<Startup | null>(null);
@@ -40,31 +79,44 @@ function EmailReviewContent() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
 
-  const [selfEmail, setSelfEmail] = useState("");
-  const [confirmSelfChecked, setConfirmSelfChecked] = useState(false);
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+  const [remainingToday, setRemainingToday] = useState<number>(5);
+  const [dailyLimit, setDailyLimit] = useState<number>(5);
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [copied, setCopied] = useState(false);
-  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [autoSaveState, setAutoSaveState] = useState<
+    "idle" | "saving" | "saved"
+  >("idle");
+  const [askDidSend, setAskDidSend] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  // Strictly optional, off by default
   const [showLocalAi, setShowLocalAi] = useState(false);
   const [isPolishingAi, setIsPolishingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiPreviewBody, setAiPreviewBody] = useState<string | null>(null);
 
+  const readyForAutoSaveRef = useRef(false);
+
   const fetchDetail = useCallback(async () => {
-    const res = await fetch(`/api/people/${encodeURIComponent(founderId)}`);
-    const json = (await res.json()) as FounderEmailResponse;
-    if (!res.ok) {
-      throw new Error(json.error ?? "Failed to load email builder.");
+    const [detailRes, quotaRes] = await Promise.all([
+      fetch(`/api/people/${encodeURIComponent(founderId)}`),
+      fetch("/api/send-test"),
+    ]);
+    const json = (await detailRes.json()) as FounderEmailResponse;
+    if (!detailRes.ok) {
+      throw new Error(json.error ?? "Failed to load email composer.");
     }
-    return json;
+    const quotaJson = quotaRes.ok
+      ? ((await quotaRes.json()) as QuotaResponse)
+      : {};
+    return { json, quotaJson };
   }, [founderId]);
 
   useEffect(() => {
@@ -72,22 +124,15 @@ function EmailReviewContent() {
     let cancelled = false;
 
     fetchDetail()
-      .then((json) => {
+      .then(({ json, quotaJson }) => {
         if (cancelled) return;
 
-        const cachedEmail = window.localStorage.getItem(EMAIL_STORAGE_KEY);
-        if (cachedEmail) {
-          setSelfEmail(cachedEmail);
-        } else {
-          const supabase = createSupabaseBrowserClient();
-          supabase.auth
-            .getUser()
-            .then(({ data }) => {
-              if (!cancelled && data.user?.email) {
-                setSelfEmail(data.user.email);
-              }
-            })
-            .catch(() => {});
+        setSessionEmail(quotaJson.userEmail ?? null);
+        if (typeof quotaJson.remainingToday === "number") {
+          setRemainingToday(quotaJson.remainingToday);
+        }
+        if (typeof quotaJson.dailyLimit === "number") {
+          setDailyLimit(quotaJson.dailyLimit);
         }
 
         const loadedFounder = json.founder ?? null;
@@ -102,7 +147,17 @@ function EmailReviewContent() {
         setMatch(loadedMatch);
         setSavedOutreach(loadedOutreach);
 
-        if (loadedOutreach) {
+        if (isFollowUpMode && loadedFounder && loadedStartup) {
+          const firstName =
+            loadedFounder.name.trim().split(/\s+/)[0] || "there";
+          const baseSubject = loadedOutreach?.subject
+            ? loadedOutreach.subject.replace(/^Re:\s*/i, "")
+            : `${loadedStartup.name} — quick follow-up`;
+          setSubject(`Re: ${baseSubject}`);
+          setBody(
+            `Hi ${firstName},\n\nWanted to briefly bump my earlier note on ${loadedStartup.name} in case it got buried.\n\nHappy to share a short summary of my work or jump on a quick 10-minute call if helpful.\n\nBest,\n${loadedProfile?.name || ""}`.trim()
+          );
+        } else if (loadedOutreach) {
           setSubject(loadedOutreach.subject);
           setBody(loadedOutreach.body);
         } else if (loadedMatch && loadedProfile) {
@@ -113,13 +168,16 @@ function EmailReviewContent() {
             setBody(drafts[0].body);
           }
         }
+        window.setTimeout(() => {
+          readyForAutoSaveRef.current = true;
+        }, 150);
       })
       .catch((err) => {
         if (cancelled) return;
         setErrorMessage(
           err instanceof Error
             ? err.message
-            : "Network error while loading email review."
+            : "Network error while loading email composer."
         );
       })
       .finally(() => {
@@ -129,7 +187,41 @@ function EmailReviewContent() {
     return () => {
       cancelled = true;
     };
-  }, [fetchDetail, founderId]);
+  }, [fetchDetail, founderId, isFollowUpMode]);
+
+  // Auto-save draft when subject or body changes
+  useEffect(() => {
+    if (!readyForAutoSaveRef.current || !founder || !subject.trim() || !body.trim()) {
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      setAutoSaveState("saving");
+      try {
+        const res = await fetch("/api/outreach", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            founder_id: founder.id,
+            subject: subject.trim(),
+            body: body.trim(),
+            status: savedOutreach?.status ?? "draft",
+          }),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { outreach?: OutreachRecord };
+          if (json.outreach) setSavedOutreach(json.outreach);
+          setAutoSaveState("saved");
+        } else {
+          setAutoSaveState("idle");
+        }
+      } catch {
+        setAutoSaveState("idle");
+      }
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [subject, body, founder, savedOutreach?.status]);
 
   const variants: EmailDraft[] = useMemo(() => {
     if (!match || !profile) return [];
@@ -137,6 +229,27 @@ function EmailReviewContent() {
   }, [match, profile]);
 
   const wordCount = useMemo(() => countWords(body), [body]);
+
+  const emailStatus = founder?.email_status ?? "unknown";
+  const founderToAddress =
+    emailStatus === "unknown" ? "" : founder?.email_guess?.trim() ?? "";
+
+  const factsUsed = useMemo(() => {
+    const list: string[] = [];
+    if (profile?.name) list.push(`Your name: ${profile.name}`);
+    if (profile?.city) list.push(`Your city: ${profile.city}`);
+    if (match?.overlaps?.length) {
+      for (const o of match.overlaps) {
+        list.push(`Shared ${o.kind}: ${o.label}`);
+      }
+    } else if (match?.reason) {
+      list.push(match.reason);
+    }
+    if (profile?.skills?.length) {
+      list.push(`Skills: ${profile.skills.slice(0, 3).join(", ")}`);
+    }
+    return list;
+  }, [profile, match]);
 
   function handleSelectVariant(variant: EmailDraft) {
     setSelectedVariant(variant.variant);
@@ -152,27 +265,29 @@ function EmailReviewContent() {
     try {
       await navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
       setCopied(true);
+      setAskDidSend(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setActionError("Could not access clipboard. Select and copy manually.");
     }
   }
 
-  async function handleSaveDraft() {
+  async function handleConfirmSent(didSend: boolean) {
     if (!founder) return;
-    setActionError(null);
-    setActionSuccess(null);
-    setIsSavingDraft(true);
+    setAskDidSend(false);
+    if (!didSend) return;
 
+    setIsUpdatingStatus(true);
+    setActionError(null);
     try {
       const res = await fetch("/api/outreach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           founder_id: founder.id,
-          subject,
-          body,
-          status: savedOutreach?.status === "sent" ? "sent" : "draft",
+          subject: subject.trim(),
+          body: body.trim(),
+          status: "sent",
         }),
       });
       const json = (await res.json()) as {
@@ -180,17 +295,15 @@ function EmailReviewContent() {
         error?: string;
       };
       if (!res.ok) {
-        setActionError(json.error ?? "Failed to save draft.");
+        setActionError(json.error ?? "Failed to update outreach status.");
         return;
       }
       if (json.outreach) setSavedOutreach(json.outreach);
-      setActionSuccess("Draft saved to outreach tracker.");
-    } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Network error while saving draft."
-      );
+      setActionSuccess("Marked as sent with timestamp in your tracker.");
+    } catch {
+      setActionError("Network error while updating status.");
     } finally {
-      setIsSavingDraft(false);
+      setIsUpdatingStatus(false);
     }
   }
 
@@ -198,20 +311,6 @@ function EmailReviewContent() {
     if (!founder) return;
     setActionError(null);
     setActionSuccess(null);
-
-    const trimmedEmail = selfEmail.trim().toLowerCase();
-    if (!trimmedEmail) {
-      setActionError("Enter your email address before sending a preview.");
-      return;
-    }
-    if (!confirmSelfChecked) {
-      setActionError(
-        "Please check the confirmation box verifying this is your own email address."
-      );
-      return;
-    }
-
-    window.localStorage.setItem(EMAIL_STORAGE_KEY, trimmedEmail);
     setIsSendingTest(true);
 
     try {
@@ -220,30 +319,30 @@ function EmailReviewContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           founder_id: founder.id,
-          recipient_email: trimmedEmail,
-          confirmed_self_email: trimmedEmail,
-          subject,
-          body,
+          subject: subject.trim(),
+          body: body.trim(),
         }),
       });
       const json = (await res.json()) as {
         sentTo?: string;
-        outreach?: OutreachRecord;
+        remainingToday?: number;
         error?: string;
       };
       if (!res.ok) {
-        setActionError(json.error ?? "Failed to send preview email.");
+        setActionError(json.error ?? "Failed to send test email.");
         return;
       }
-      if (json.outreach) setSavedOutreach(json.outreach);
+      if (typeof json.remainingToday === "number") {
+        setRemainingToday(json.remainingToday);
+      }
       setActionSuccess(
-        `Preview copy sent to ${json.sentTo ?? trimmedEmail} and recorded in your tracker.`
+        `Test email sent only to ${json.sentTo ?? sessionEmail ?? "your inbox"}.`
       );
     } catch (err) {
       setActionError(
         err instanceof Error
           ? err.message
-          : "Network error while sending preview email."
+          : "Network error while sending test email."
       );
     } finally {
       setIsSendingTest(false);
@@ -269,104 +368,154 @@ function EmailReviewContent() {
     }
   }
 
-  const mailtoHref = `mailto:?subject=${encodeURIComponent(
-    subject
-  )}&body=${encodeURIComponent(body)}`;
+  const gmailHref = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    founderToAddress
+  )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  const outlookHref = `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(
+    founderToAddress
+  )}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  const mailtoHref = `mailto:${encodeURIComponent(
+    founderToAddress
+  )}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <div className="space-y-6">
-        <Stepper currentStep={4} founderId={founder?.id} />
+    <AppShell activeNav="emails" showSearch={false}>
+      <div className="mx-auto max-w-6xl space-y-6">
+        <StepProgress currentStep={4} founderId={founder?.id} />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={founder ? `/people/${founder.id}` : "/people"}
-            className="text-xs font-medium text-slate-600 transition hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-muted)] transition hover:text-[var(--ds-text)]"
           >
-            ← Back to Profile View
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to Profile View
           </Link>
           <Link
             href="/tracker"
-            className="text-xs font-semibold text-indigo-600 hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-400 hover:underline"
           >
-            Go to Step 5: Track Outreach →
+            Go to Step 5: Track Outreach
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
 
         {isLoading && (
-          <div className="space-y-4" aria-busy="true">
-            <div className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white" />
-            <div className="h-80 animate-pulse rounded-xl border border-slate-200 bg-white" />
+          <div className="grid gap-6 lg:grid-cols-12" aria-busy="true">
+            <Skeleton className="h-80 rounded-2xl lg:col-span-4" />
+            <Skeleton className="h-96 rounded-2xl lg:col-span-8" />
           </div>
         )}
 
         {!isLoading && errorMessage && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-950"
-          >
-            <h1 className="text-base font-semibold">Could not open email editor</h1>
-            <p className="mt-1 text-sm text-red-800">{errorMessage}</p>
-            <Link
-              href="/people"
-              className="mt-4 inline-block rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white"
-            >
-              Return to Step 2
-            </Link>
-          </div>
+          <ToastBanner
+            variant="error"
+            title="Could not open email composer"
+            description={errorMessage}
+          />
         )}
 
         {!isLoading && !errorMessage && founder && startup && !profile && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-950">
-            <h1 className="text-base font-semibold">
-              Save your background first
-            </h1>
-            <p className="mt-1 text-sm text-amber-900">
-              Your email is generated strictly from your saved profile and real
-              overlaps with {founder.name}. Complete Step 1 first.
-            </p>
-            <Link
-              href="/start"
-              className="mt-4 inline-block rounded-lg bg-amber-800 px-4 py-2 text-xs font-semibold text-white"
-            >
-              Go to Step 1: Add Background →
-            </Link>
-          </div>
+          <EmptyState
+            icon={UserCheck}
+            title="Save your background first"
+            description={`Your email is generated strictly from your saved profile and real overlaps with ${founder.name}. Complete Step 1 first.`}
+            actionLabel="Go to Step 1: Add Background"
+            actionHref="/start"
+          />
         )}
 
         {!isLoading && !errorMessage && founder && startup && profile && match && (
-          <>
-            {/* Header & Real Overlaps */}
-            <section className="animate-fade-up rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
-                    Step 4 of 5 · Review &amp; Send
-                  </p>
-                  <h1 className="mt-1 text-xl font-bold text-slate-900">
-                    Email to {founder.name} ({startup.name})
-                  </h1>
-                  <p className="mt-1 text-xs text-slate-600">
-                    <span className="font-semibold text-slate-800">
-                      Facts used:{" "}
+          <div className="animate-fade-up grid gap-6 lg:grid-cols-12">
+            {/* Left Column: Founder Summary & Facts Used */}
+            <div className="space-y-5 lg:col-span-4">
+              <Card>
+                <Badge variant="mono">Recipient Summary</Badge>
+                <h1 className="mt-2.5 text-xl font-bold tracking-tight text-[var(--ds-text)]">
+                  {founder.name}
+                </h1>
+                <p className="mt-0.5 text-sm text-[var(--ds-text-muted)]">
+                  {founder.role || "Founder"} at{" "}
+                  <span className="font-semibold text-[var(--ds-text)]">
+                    {startup.name}
+                  </span>
+                </p>
+
+                <div className="mt-4 space-y-2 border-t border-[var(--ds-border)] pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                      Email Status
                     </span>
-                    {match.reason}
-                  </p>
+                    <Badge
+                      variant={emailStatusBadgeVariant(founder.email_status)}
+                      className="capitalize"
+                    >
+                      {founder.email_status || "unknown"}
+                    </Badge>
+                  </div>
+
+                  {emailStatus === "unknown" ? (
+                    <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                      Founder email is unverified. &ldquo;To&rdquo; is left empty
+                      when opening your mail app—add the address manually before
+                      sending.
+                    </p>
+                  ) : (
+                    <p className="font-mono text-xs text-[var(--ds-text)]">
+                      {founder.email_guess}
+                    </p>
+                  )}
                 </div>
 
                 {savedOutreach && (
-                  <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 capitalize">
-                    Saved status: {savedOutreach.status.replace("_", " ")}
-                  </span>
+                  <div className="mt-4 flex items-center justify-between border-t border-[var(--ds-border)] pt-3">
+                    <span className="font-mono text-[10px] text-[var(--ds-text-subtle)] uppercase">
+                      Tracker Status
+                    </span>
+                    <Badge variant="accent" className="capitalize">
+                      {savedOutreach.status.replace("_", " ")}
+                    </Badge>
+                  </div>
                 )}
-              </div>
+              </Card>
 
-              {/* Template Variant Selector */}
-              <div className="mt-5">
-                <p className="text-xs font-semibold text-slate-500 uppercase">
-                  Choose an Approach
-                </p>
-                <div className="mt-2 grid gap-2.5 sm:grid-cols-3">
+              <Card>
+                <h2 className="font-mono text-[11px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                  Facts Used in This Email
+                </h2>
+                <ul className="mt-3 space-y-2 text-xs text-[var(--ds-text-muted)]">
+                  {factsUsed.map((fact, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <Check
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400"
+                        aria-hidden="true"
+                      />
+                      <span>{fact}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </div>
+
+            {/* Right Column: Tone Tabs, Editor, Real Send & Test Send */}
+            <div className="space-y-5 lg:col-span-8">
+              <Card>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-[11px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                    Choose Tone Variant
+                  </p>
+                  <span className="font-mono text-[11px] text-[var(--ds-text-subtle)]">
+                    {autoSaveState === "saving"
+                      ? "Auto-saving draft..."
+                      : autoSaveState === "saved"
+                      ? "Draft auto-saved"
+                      : "Auto-save active"}
+                  </span>
+                </div>
+
+                <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
                   {variants.map((v) => {
                     const active = selectedVariant === v.variant;
                     return (
@@ -374,262 +523,287 @@ function EmailReviewContent() {
                         key={v.variant}
                         type="button"
                         onClick={() => handleSelectVariant(v)}
-                        className={`rounded-lg border p-3 text-left transition ${
+                        className={cn(
+                          "rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]",
                           active
-                            ? "border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-100"
-                            : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                        }`}
+                            ? "border-violet-500/50 bg-violet-500/15 shadow-[0_0_20px_-8px_rgba(124,58,237,0.5)]"
+                            : "border-[var(--ds-border)] bg-[var(--ds-surface-1)] hover:border-[var(--ds-border-strong)]"
+                        )}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-900">
+                          <span className="text-xs font-semibold text-[var(--ds-text)]">
                             {v.label}
                           </span>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="font-mono text-[11px] text-[var(--ds-text-subtle)]">
                             {v.wordCount}w
                           </span>
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-600">
+                        <p className="mt-1 text-[11px] text-[var(--ds-text-muted)]">
                           {v.description}
                         </p>
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            </section>
 
-            {/* Editable Subject & Body */}
-            <section className="animate-fade-up-delay-1 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-              <div className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="email-subject"
-                    className="block text-sm font-medium text-slate-800"
-                  >
-                    Subject
-                  </label>
-                  <input
-                    id="email-subject"
-                    type="text"
-                    value={subject}
-                    onChange={(event) => setSubject(event.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between gap-2">
+                <div className="mt-5 space-y-4">
+                  <div>
                     <label
-                      htmlFor="email-body"
-                      className="block text-sm font-medium text-slate-800"
+                      htmlFor="email-subject"
+                      className="block font-mono text-[11px] font-medium tracking-wider text-[var(--ds-text-muted)] uppercase"
                     >
-                      Body
+                      Subject
                     </label>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        wordCount < 120
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-800"
-                      }`}
-                    >
-                      {wordCount} / 120 words
-                    </span>
+                    <input
+                      id="email-subject"
+                      type="text"
+                      maxLength={150}
+                      value={subject}
+                      onChange={(event) => setSubject(event.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3.5 py-2.5 text-sm text-[var(--ds-text)] focus:border-[var(--ds-border-glow)] focus:ring-2 focus:ring-[var(--ds-ring)] focus:outline-none"
+                    />
                   </div>
-                  <textarea
-                    id="email-body"
-                    rows={9}
-                    value={body}
-                    onChange={(event) => setBody(event.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-200 p-3.5 text-sm leading-relaxed text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                  />
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="email-body"
+                        className="block font-mono text-[11px] font-medium tracking-wider text-[var(--ds-text-muted)] uppercase"
+                      >
+                        Body
+                      </label>
+                      <Badge
+                        variant={wordCount <= 120 ? "success" : "warning"}
+                        className="font-mono"
+                      >
+                        {wordCount} / 120 words
+                      </Badge>
+                    </div>
+                    <textarea
+                      id="email-body"
+                      rows={8}
+                      maxLength={2000}
+                      value={body}
+                      onChange={(event) => setBody(event.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3.5 text-sm leading-relaxed text-[var(--ds-text)] focus:border-[var(--ds-border-glow)] focus:ring-2 focus:ring-[var(--ds-ring)] focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Real Outreach Buttons (User's Own Mail) */}
+                  <div className="space-y-2.5 border-t border-[var(--ds-border)] pt-4">
+                    <p className="font-mono text-[10px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                      Send from your own email
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <a
+                        href={gmailHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setAskDidSend(true)}
+                        className={cn(
+                          buttonVariants({ variant: "primary", size: "sm" })
+                        )}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        Open in Gmail
+                      </a>
+
+                      <a
+                        href={outlookHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setAskDidSend(true)}
+                        className={cn(
+                          buttonVariants({ variant: "secondary", size: "sm" })
+                        )}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        Open in Outlook web
+                      </a>
+
+                      <a
+                        href={mailtoHref}
+                        onClick={() => setAskDidSend(true)}
+                        className={cn(
+                          buttonVariants({ variant: "secondary", size: "sm" })
+                        )}
+                      >
+                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                        Open in mail app
+                      </a>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleCopy()}
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        {copied ? "Copied!" : "Copy email"}
+                      </Button>
+                    </div>
+
+                    {askDidSend && (
+                      <div className="animate-scale-in flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-4 py-3 text-xs text-[var(--ds-text)]">
+                        <span className="font-medium">
+                          Did you send this email?
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            disabled={isUpdatingStatus}
+                            onClick={() => void handleConfirmSent(true)}
+                          >
+                            Yes, mark as sent
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void handleConfirmSent(false)}
+                          >
+                            Not yet
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </Card>
+
+              {/* Send Test to Myself */}
+              <Card>
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--ds-border)] pb-3">
+                  <div>
+                    <h2 className="text-base font-semibold text-[var(--ds-text)]">
+                      Send test to myself
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
+                      Sends a test copy strictly to your signed-in address (
+                      <span className="font-mono text-[var(--ds-text)]">
+                        {sessionEmail ?? "your account email"}
+                      </span>
+                      ). Founders are never emailed.
+                    </p>
+                  </div>
+                  <Badge variant="mono">
+                    {remainingToday} of {dailyLimit} left today
+                  </Badge>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <Button
                     type="button"
-                    disabled={isSavingDraft}
-                    onClick={handleSaveDraft}
-                    className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+                    variant="secondary"
+                    disabled={isSendingTest || remainingToday <= 0}
+                    onClick={() => void handleSendTestToMyself()}
                   >
-                    {isSavingDraft ? "Saving..." : "Save Draft"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                  >
-                    {copied ? "Copied!" : "Copy"}
-                  </button>
-
-                  <a
-                    href={mailtoHref}
-                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                  >
-                    Open in mail app
-                  </a>
-                </div>
-              </div>
-            </section>
-
-            {/* Preview Send to Myself */}
-            <section className="animate-fade-up-delay-2 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-              <div className="border-b border-slate-100 pb-3">
-                <h2 className="text-base font-semibold text-slate-900">
-                  Send Preview to My Inbox
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  Send a formatted copy to your own signed-in email to review
-                  before emailing the founder via{" "}
-                  <strong>Open in mail app</strong> or <strong>Copy</strong>.
-                  Founders are never contacted automatically.
-                </p>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                <div>
-                  <label
-                    htmlFor="self-email"
-                    className="block text-xs font-medium text-slate-700"
-                  >
-                    Your own email address
-                  </label>
-                  <input
-                    id="self-email"
-                    type="email"
-                    value={selfEmail}
-                    onChange={(event) => setSelfEmail(event.target.value)}
-                    placeholder="you@gmail.com"
-                    className="mt-1 w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-                  />
-                </div>
-
-                <label className="flex items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={confirmSelfChecked}
-                    onChange={(event) =>
-                      setConfirmSelfChecked(event.target.checked)
-                    }
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                  />
-                  <span>
-                    I confirm this is my own email address (any founder or
-                    startup email is blocked).
-                  </span>
-                </label>
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    disabled={isSendingTest}
-                    onClick={handleSendTestToMyself}
-                    className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-60"
-                  >
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
                     {isSendingTest
-                      ? "Sending Preview..."
-                      : "Send Preview to My Inbox"}
-                  </button>
+                      ? "Sending test..."
+                      : "Send test to myself"}
+                  </Button>
                 </div>
 
                 {actionError && (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
-                  >
-                    {actionError}
-                  </div>
+                  <ToastBanner
+                    variant="error"
+                    title={actionError}
+                    className="mt-4"
+                    onClose={() => setActionError(null)}
+                  />
                 )}
 
                 {actionSuccess && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
-                    <span>{actionSuccess}</span>
-                    <Link
-                      href="/tracker"
-                      className="rounded-md bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                  <ToastBanner
+                    variant="success"
+                    title={actionSuccess}
+                    className="mt-4"
+                    onClose={() => setActionSuccess(null)}
+                  />
+                )}
+              </Card>
+
+              {/* Optional Off-by-Default Local AI Polish */}
+              <Card className="border-dashed">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[var(--ds-text)]">
+                      Optional · Off by default: Polish wording with local AI
+                    </p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">
+                      Runs a browser-side model to refine tone while keeping
+                      your facts unchanged.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowLocalAi((prev) => !prev)}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    {showLocalAi ? "Hide Option" : "Polish with local AI"}
+                  </Button>
+                </div>
+
+                {showLocalAi && (
+                  <div className="mt-4 space-y-3 border-t border-[var(--ds-border)] pt-4">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={isPolishingAi}
+                      onClick={() => void handlePolishWithLocalAi()}
                     >
-                      View in Step 5: Track Outreach →
-                    </Link>
+                      {isPolishingAi
+                        ? "Refining wording in your browser..."
+                        : "Generate Wording Suggestion"}
+                    </Button>
+
+                    {aiError && <ToastBanner variant="error" title={aiError} />}
+
+                    {aiPreviewBody && (
+                      <div className="space-y-3 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4">
+                        <p className="font-mono text-[10px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                          Suggested wording (review facts before applying)
+                        </p>
+                        <p className="whitespace-pre-wrap text-xs text-[var(--ds-text)]">
+                          {aiPreviewBody}
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            onClick={() => {
+                              setBody(aiPreviewBody);
+                              setAiPreviewBody(null);
+                            }}
+                          >
+                            Apply Suggestion
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setAiPreviewBody(null)}
+                          >
+                            Discard
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
-            </section>
-
-            {/* Optional Off-by-Default Local Wording Polish */}
-            <section className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-slate-700">
-                    Optional · Off by default: Refine wording with browser AI
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    Runs a small AI model directly in your browser to smooth out
-                    tone and flow while keeping your facts unchanged. Completely
-                    optional—not needed to send or copy your email.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowLocalAi((prev) => !prev)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  {showLocalAi ? "Hide Option" : "Polish with local AI"}
-                </button>
-              </div>
-
-              {showLocalAi && (
-                <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
-                  <button
-                    type="button"
-                    disabled={isPolishingAi}
-                    onClick={handlePolishWithLocalAi}
-                    className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-60"
-                  >
-                    {isPolishingAi
-                      ? "Refining wording in your browser..."
-                      : "Generate Wording Suggestion"}
-                  </button>
-
-                  {aiError && (
-                    <p className="text-xs text-red-700">{aiError}</p>
-                  )}
-
-                  {aiPreviewBody && (
-                    <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
-                      <p className="text-xs font-semibold text-slate-700">
-                        Suggested wording (review facts before applying):
-                      </p>
-                      <p className="whitespace-pre-wrap text-xs text-slate-800">
-                        {aiPreviewBody}
-                      </p>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setBody(aiPreviewBody);
-                            setAiPreviewBody(null);
-                          }}
-                          className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white"
-                        >
-                          Apply Suggestion
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setAiPreviewBody(null)}
-                          className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700"
-                        >
-                          Discard
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-          </>
+              </Card>
+            </div>
+          </div>
         )}
       </div>
-    </main>
+    </AppShell>
   );
 }
 
@@ -637,12 +811,12 @@ export default function EmailReviewPage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-          <div className="space-y-4" aria-busy="true">
-            <div className="h-14 animate-pulse rounded-xl border border-slate-200 bg-white" />
-            <div className="h-80 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        <AppShell activeNav="emails" showSearch={false}>
+          <div className="mx-auto max-w-6xl space-y-4" aria-busy="true">
+            <Skeleton className="h-14 rounded-2xl" />
+            <Skeleton className="h-80 rounded-2xl" />
           </div>
-        </main>
+        </AppShell>
       }
     >
       <EmailReviewContent />

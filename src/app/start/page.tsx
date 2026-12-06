@@ -10,12 +10,17 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from "react";
+import { AppShell } from "@/components/AppShell";
 import { ChipInput } from "@/components/ChipInput";
 import { Stepper } from "@/components/Stepper";
-import { extractProfileFromText } from "@/lib/cv-parser";
+import {
+  extractProfileFromText,
+  type FactSourceHint,
+} from "@/lib/cv-parser";
 import { extractTextFromPdfFile, ScannedPdfError } from "@/lib/pdf-browser";
 
 const EMAIL_STORAGE_KEY = "cold_outreach_user_email";
+const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB limit
 
 const CITY_SUGGESTIONS = [
   "Bengaluru",
@@ -42,6 +47,18 @@ export default function StartPage() {
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pastedText, setPastedText] = useState("");
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [educationHints, setEducationHints] = useState<
+    Record<string, FactSourceHint>
+  >({});
+  const [companyHints, setCompanyHints] = useState<
+    Record<string, FactSourceHint>
+  >({});
+  const [skillHints, setSkillHints] = useState<Record<string, FactSourceHint>>(
+    {}
+  );
+  const [interestHints, setInterestHints] = useState<
+    Record<string, FactSourceHint>
+  >({});
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -145,6 +162,12 @@ export default function StartPage() {
     setCompanies(extracted.companies);
     setSkills(extracted.skills);
     setInterests(extracted.interests);
+    if (extracted.hints) {
+      setEducationHints(extracted.hints.education);
+      setCompanyHints(extracted.hints.companies);
+      setSkillHints(extracted.hints.skills);
+      setInterestHints(extracted.hints.interests);
+    }
 
     const totalFacts =
       extracted.education.length +
@@ -171,6 +194,13 @@ export default function StartPage() {
       !file.name.toLowerCase().endsWith(".pdf")
     ) {
       setParseError("Please upload a PDF file (.pdf).");
+      return;
+    }
+
+    if (file.size > MAX_PDF_BYTES) {
+      setParseError(
+        "This PDF is larger than 5 MB. Upload a smaller PDF or paste your CV text below."
+      );
       return;
     }
 
@@ -288,8 +318,8 @@ export default function StartPage() {
     interests.length > 0;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <div className="space-y-6">
+    <AppShell activeNav="start" showSearch={false}>
+      <div className="mx-auto max-w-4xl space-y-6">
         <Stepper currentStep={1} />
 
         <div>
@@ -512,6 +542,8 @@ export default function StartPage() {
                 label="Education"
                 items={education}
                 onChange={setEducation}
+                hints={educationHints}
+                onHintChange={setEducationHints}
                 placeholder="Type college or university and press Enter"
                 helperText="Add your colleges, universities, or institutes."
               />
@@ -521,6 +553,8 @@ export default function StartPage() {
                 label="Past Companies"
                 items={companies}
                 onChange={setCompanies}
+                hints={companyHints}
+                onHintChange={setCompanyHints}
                 placeholder="Type past company or internship and press Enter"
                 helperText="Add employers or startups you have worked with."
               />
@@ -530,6 +564,8 @@ export default function StartPage() {
                 label="Skills"
                 items={skills}
                 onChange={setSkills}
+                hints={skillHints}
+                onHintChange={setSkillHints}
                 placeholder="Type a skill and press Enter (e.g., TypeScript, Python)"
               />
 
@@ -538,6 +574,8 @@ export default function StartPage() {
                 label="Interests & Target Sectors"
                 items={interests}
                 onChange={setInterests}
+                hints={interestHints}
+                onHintChange={setInterestHints}
                 placeholder="Type sector or interest and press Enter (e.g., AI, Fintech)"
               />
 
@@ -585,13 +623,13 @@ export default function StartPage() {
                   onClick={() => handleSaveProfile(true)}
                   className="rounded-xl bg-indigo-600 px-7 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 hover:shadow-md active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isSaving ? "Saving..." : "Save & Continue to Step 2: Find Founders →"}
+                  {isSaving ? "Saving..." : "Find my people →"}
                 </button>
               </div>
             </div>
           )}
         </section>
       </div>
-    </main>
+    </AppShell>
   );
 }

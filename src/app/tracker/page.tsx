@@ -2,7 +2,25 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Stepper } from "@/components/Stepper";
+import {
+  Clock,
+  Columns3,
+  Download,
+  History,
+  Inbox,
+  Mail,
+  Table as TableIcon,
+  Trash2,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { StepProgress } from "@/components/StepProgress";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { CommandSearchInput } from "@/components/ui/command-search";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToastBanner } from "@/components/ui/toast";
 import {
   buildFollowUpSuggestion,
   needsFollowUp,
@@ -10,22 +28,30 @@ import {
   summarizeOutreachByStatus,
 } from "@/lib/outreach-helpers";
 import type { OutreachStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-interface OutreachRow {
+interface StatusHistoryEntry {
   id: string;
-  session_id: string;
+  from_status: string | null;
+  to_status: string;
+  changed_at: string;
+}
+
+interface TrackerRecord {
+  id: string;
   founder_id: string;
   subject: string;
   body: string;
+  notes?: string;
   status: OutreachStatus;
   created_at: string;
   updated_at: string;
-  founders: {
+  history?: StatusHistoryEntry[];
+  founders?: {
     id: string;
     name: string;
     role: string;
-    startup_id: string;
-    startups: {
+    startups?: {
       id: string;
       name: string;
       sector: string;
@@ -34,15 +60,24 @@ interface OutreachRow {
   } | null;
 }
 
-const STATUS_BADGE_CLASSES: Record<OutreachStatus, string> = {
-  draft: "bg-slate-100 text-slate-700 ring-slate-200",
-  sent: "bg-indigo-50 text-indigo-800 ring-indigo-200",
-  replied: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  no_reply: "bg-amber-50 text-amber-800 ring-amber-200",
-  meeting: "bg-teal-50 text-teal-800 ring-teal-200",
-};
+function statusBadgeVariant(
+  status: OutreachStatus
+): "default" | "accent" | "cyan" | "success" | "warning" {
+  switch (status) {
+    case "sent":
+      return "cyan";
+    case "replied":
+      return "success";
+    case "meeting":
+      return "accent";
+    case "no_reply":
+      return "warning";
+    default:
+      return "default";
+  }
+}
 
-function formatDisplayDate(iso: string): string {
+function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleDateString("en-IN", {
@@ -52,21 +87,32 @@ function formatDisplayDate(iso: string): string {
   });
 }
 
+function escapeCsvCell(value: string): string {
+  const escaped = value.replace(/"/g, '""');
+  return `"${escaped}"`;
+}
+
 export default function TrackerPage() {
-  const [records, setRecords] = useState<OutreachRow[]>([]);
+  const [records, setRecords] = useState<TrackerRecord[]>([]);
+  const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
+  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | OutreachStatus>("ALL");
+  const [expandedTimelineId, setExpandedTimelineId] = useState<string | null>(
+    null
+  );
+  const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
+  const [draggedId, setDraggedId] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [savedId, setSavedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   const fetchOutreach = useCallback(async () => {
     const res = await fetch("/api/outreach");
     const json = (await res.json()) as {
-      outreach?: OutreachRow[];
+      outreach?: TrackerRecord[];
       error?: string;
     };
     if (!res.ok) {
@@ -79,8 +125,8 @@ export default function TrackerPage() {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const rows = await fetchOutreach();
-      setRecords(rows);
+      const list = await fetchOutreach();
+      setRecords(list);
     } catch (err) {
       setErrorMessage(
         err instanceof Error
@@ -95,9 +141,9 @@ export default function TrackerPage() {
   useEffect(() => {
     let cancelled = false;
     fetchOutreach()
-      .then((rows) => {
+      .then((list) => {
         if (cancelled) return;
-        setRecords(rows);
+        setRecords(list);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -110,7 +156,6 @@ export default function TrackerPage() {
       .finally(() => {
         if (!cancelled) setIsLoading(false);
       });
-
     return () => {
       cancelled = true;
     };
@@ -118,449 +163,651 @@ export default function TrackerPage() {
 
   const counts = useMemo(() => summarizeOutreachByStatus(records), [records]);
 
-  const followUpCount = useMemo(
-    () =>
-      records.filter((row) => needsFollowUp(row.status, row.updated_at)).length,
-    [records]
-  );
+  const replyRate = useMemo(() => {
+    const sentDenominator =
+      counts.sent + counts.replied + counts.no_reply + counts.meeting;
+    if (sentDenominator === 0) return 0;
+    return Math.round(
+      ((counts.replied + counts.meeting) / sentDenominator) * 100
+    );
+  }, [counts]);
 
   const filteredRecords = useMemo(() => {
-    if (statusFilter === "ALL") return records;
-    return records.filter((row) => row.status === statusFilter);
-  }, [records, statusFilter]);
+    const q = search.trim().toLowerCase();
+    return records.filter((r) => {
+      if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (r.founders?.name ?? "").toLowerCase().includes(q) ||
+        (r.founders?.startups?.name ?? "").toLowerCase().includes(q) ||
+        r.subject.toLowerCase().includes(q) ||
+        (r.notes ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [records, statusFilter, search]);
 
-  async function handleStatusChange(
-    recordId: string,
-    nextStatus: OutreachStatus
-  ) {
-    const previous = records;
-    setUpdateError(null);
-    setUpdatingId(recordId);
-
-    setRecords((curr) =>
-      curr.map((row) =>
-        row.id === recordId ? { ...row, status: nextStatus } : row
-      )
-    );
+  async function handleStatusChange(id: string, nextStatus: OutreachStatus) {
+    setActionMessage(null);
+    setErrorMessage(null);
+    setUpdatingId(id);
 
     try {
       const res = await fetch("/api/outreach", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: recordId,
-          status: nextStatus,
-        }),
+        body: JSON.stringify({ id, status: nextStatus }),
       });
       const json = (await res.json()) as {
-        outreach?: { id: string; status: OutreachStatus; updated_at: string };
+        outreach?: TrackerRecord;
         error?: string;
       };
       if (!res.ok) {
-        setRecords(previous);
-        setUpdateError(json.error ?? "Failed to update outreach status.");
+        setErrorMessage(json.error ?? "Failed to update status.");
         return;
       }
-      if (json.outreach) {
-        const updated = json.outreach;
-        setRecords((curr) =>
-          curr.map((row) =>
-            row.id === recordId
-              ? {
-                  ...row,
-                  status: updated.status,
-                  updated_at: updated.updated_at,
-                }
-              : row
-          )
-        );
-        setSavedId(recordId);
-        window.setTimeout(() => {
-          setSavedId((curr) => (curr === recordId ? null : curr));
-        }, 2000);
-      }
-    } catch (err) {
-      setRecords(previous);
-      setUpdateError(
-        err instanceof Error
-          ? err.message
-          : "Network error while updating status."
+
+      setRecords((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: nextStatus,
+                updated_at:
+                  json.outreach?.updated_at ?? new Date().toISOString(),
+                history: json.outreach?.history ?? item.history,
+              }
+            : item
+        )
       );
+      setActionMessage(`Updated status to "${nextStatus.replace("_", " ")}".`);
+    } catch {
+      setErrorMessage("Network error while updating status.");
     } finally {
       setUpdatingId(null);
     }
   }
 
-  async function handleDelete(recordId: string) {
-    const previous = records;
-    setUpdateError(null);
-    setDeletingId(recordId);
-    setRecords((curr) => curr.filter((row) => row.id !== recordId));
+  async function handleSaveNotes(id: string) {
+    const noteText = notesDraft[id];
+    if (noteText === undefined) return;
+    setUpdatingId(id);
+    setErrorMessage(null);
+    try {
+      const res = await fetch("/api/outreach", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, notes: noteText }),
+      });
+      const json = (await res.json()) as {
+        outreach?: TrackerRecord;
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMessage(json.error ?? "Failed to save note.");
+        return;
+      }
+      setRecords((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, notes: noteText } : item
+        )
+      );
+      setActionMessage("Note saved.");
+    } catch {
+      setErrorMessage("Network error while saving note.");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
 
+  async function handleDelete(id: string, founderName: string) {
+    setActionMessage(null);
+    setErrorMessage(null);
+    setDeletingId(id);
     try {
       const res = await fetch(
-        `/api/outreach?id=${encodeURIComponent(recordId)}`,
+        `/api/outreach?id=${encodeURIComponent(id)}`,
         { method: "DELETE" }
       );
+      const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        const json = (await res.json()) as { error?: string };
-        setRecords(previous);
-        setUpdateError(json.error ?? "Failed to remove outreach item.");
+        setErrorMessage(json.error ?? "Failed to delete outreach record.");
+        return;
       }
-    } catch (err) {
-      setRecords(previous);
-      setUpdateError(
-        err instanceof Error
-          ? err.message
-          : "Network error while removing outreach item."
-      );
+      setRecords((prev) => prev.filter((item) => item.id !== id));
+      setActionMessage(`Removed outreach to ${founderName}.`);
+    } catch {
+      setErrorMessage("Network error while removing outreach record.");
     } finally {
       setDeletingId(null);
     }
   }
 
-  const activeFilterLabel =
-    statusFilter === "ALL"
-      ? "All"
-      : OUTREACH_STATUSES.find((s) => s.value === statusFilter)?.label ??
-        statusFilter;
+  function handleExportCsv() {
+    const header = [
+      "Founder",
+      "Role",
+      "Startup",
+      "Sector",
+      "City",
+      "Status",
+      "Subject",
+      "Notes",
+      "Updated",
+    ];
+    const rows = filteredRecords.map((r) => [
+      r.founders?.name ?? "",
+      r.founders?.role ?? "",
+      r.founders?.startups?.name ?? "",
+      r.founders?.startups?.sector ?? "",
+      r.founders?.startups?.city ?? "",
+      r.status,
+      r.subject,
+      r.notes ?? "",
+      r.updated_at,
+    ]);
+    const csv = [header, ...rows]
+      .map((line) => line.map((cell) => escapeCsvCell(String(cell))).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "outreach-tracker.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="space-y-6">
-        <Stepper currentStep={5} />
+    <AppShell
+      activeNav="tracker"
+      searchValue={search}
+      onSearchChange={setSearch}
+    >
+      <div className="mx-auto max-w-6xl space-y-6">
+        <StepProgress currentStep={5} />
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="animate-fade-up flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
-              Step 5 of 5 · Track Outreach
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            <Badge variant="mono">Step 5 of 5 · Track Outreach</Badge>
+            <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[var(--ds-text)]">
               Outreach Tracker
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Monitor drafted and sent emails, update reply outcomes, and spot
-              founders due for a follow-up.
+            <p className="mt-1 text-sm text-[var(--ds-text-muted)]">
+              Track drafts, sent emails, replies, notes, status timelines, and
+              5-day follow-ups.
             </p>
           </div>
-          <Link
-            href="/people"
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-          >
-            Find More Founders →
-          </Link>
-        </div>
 
-        {/* Loading state */}
-        {isLoading && (
-          <div className="space-y-4" aria-busy="true">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-20 animate-pulse rounded-xl border border-slate-200 bg-white"
-                />
-              ))}
-            </div>
-            <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
-          </div>
-        )}
+          <div className="flex flex-wrap items-center gap-2">
+            {records.length > 0 && (
+              <>
+                <div className="flex rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("table")}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition",
+                      viewMode === "table"
+                        ? "bg-[var(--ds-surface-2)] text-[var(--ds-text)]"
+                        : "text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
+                    )}
+                  >
+                    <TableIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    Table
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("kanban")}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition",
+                      viewMode === "kanban"
+                        ? "bg-[var(--ds-surface-2)] text-[var(--ds-text)]"
+                        : "text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
+                    )}
+                  >
+                    <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Kanban
+                  </button>
+                </div>
 
-        {/* Error state */}
-        {!isLoading && errorMessage && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-950"
-          >
-            <h2 className="text-base font-semibold">
-              Could not load outreach tracker
-            </h2>
-            <p className="mt-1 text-sm text-red-800">{errorMessage}</p>
-            <button
-              type="button"
-              onClick={() => void handleRetry()}
-              className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800"
-            >
-              Try Again
-            </button>
-          </div>
-        )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleExportCsv}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export CSV
+                </Button>
+              </>
+            )}
 
-        {/* Empty state */}
-        {!isLoading && !errorMessage && records.length === 0 && (
-          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-xs">
-            <h2 className="text-lg font-semibold text-slate-900">
-              No outreach tracked yet
-            </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-              Pick a founder from your ranked matches, customize their
-              personalised draft, and save or send a preview to start tracking.
-            </p>
             <Link
               href="/people"
-              className="mt-5 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+              className={cn(buttonVariants({ variant: "primary", size: "sm" }))}
             >
-              Go to Step 2: Find Founders →
+              Find More People
             </Link>
+          </div>
+        </div>
+
+        {isLoading && (
+          <div className="space-y-4" aria-busy="true">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Skeleton key={n} className="h-20 rounded-2xl" />
+              ))}
+            </div>
+            <Skeleton className="h-72 rounded-2xl" />
           </div>
         )}
 
-        {/* Populated tracker */}
+        {!isLoading && errorMessage && (
+          <div className="space-y-3">
+            <ToastBanner
+              variant="error"
+              title="Could not load tracker"
+              description={errorMessage}
+              onClose={() => setErrorMessage(null)}
+            />
+            <Button variant="secondary" size="sm" onClick={handleRetry}>
+              Retry
+            </Button>
+          </div>
+        )}
+
+        {!isLoading && !errorMessage && records.length === 0 && (
+          <EmptyState
+            icon={Inbox}
+            title="No outreach tracked yet"
+            description="Pick a founder from your ranked matches, customize their personalised draft, and save or send it to start tracking."
+            actionLabel="Go to Step 2: Find Founders"
+            actionHref="/people"
+          />
+        )}
+
         {!isLoading && !errorMessage && records.length > 0 && (
           <>
-            {/* Summary count cards (click to filter) */}
+            {/* Summary Cards */}
             <section
-              aria-label="Outreach status summary"
-              className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+              aria-label="Outreach metrics"
+              className="animate-fade-up-delay-1 grid grid-cols-2 gap-3 sm:grid-cols-5"
             >
-              <button
-                type="button"
-                onClick={() => setStatusFilter("ALL")}
-                className={`rounded-xl border p-4 text-left transition ${
-                  statusFilter === "ALL"
-                    ? "border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-100"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-              >
-                <p className="text-xs font-medium text-slate-500">All</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
+              <Card className="p-4">
+                <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                  Total
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-[var(--ds-text)]">
                   {records.length}
                 </p>
-              </button>
-
-              {OUTREACH_STATUSES.map((item) => {
-                const active = statusFilter === item.value;
-                return (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setStatusFilter(item.value)}
-                    className={`rounded-xl border p-4 text-left transition ${
-                      active
-                        ? "border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-100"
-                        : "border-slate-200 bg-white hover:border-slate-300"
-                    }`}
-                  >
-                    <p className="text-xs font-medium text-slate-500">
-                      {item.label}
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-slate-900">
-                      {counts[item.value]}
-                    </p>
-                  </button>
-                );
-              })}
+              </Card>
+              <Card className="p-4">
+                <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                  Sent
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-cyan-400">
+                  {counts.sent}
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                  Replies
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-emerald-400">
+                  {counts.replied}
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                  Reply Rate
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-[var(--ds-text)]">
+                  {replyRate}%
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                  Meetings
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-violet-300">
+                  {counts.meeting}
+                </p>
+              </Card>
             </section>
 
-            {followUpCount > 0 && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-                <strong>{followUpCount}</strong>{" "}
-                {followUpCount === 1 ? "email has" : "emails have"} been marked{" "}
-                <strong>sent</strong> for more than 5 days — see the follow-up
-                suggestions highlighted below.
+            {/* Search & Status Filter */}
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-[220px] flex-1">
+                <CommandSearchInput
+                  id="tracker-search"
+                  value={search}
+                  onValueChange={setSearch}
+                  placeholder="Search founder, startup, subject, or notes..."
+                />
               </div>
-            )}
-
-            {/* Filter bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-              <p className="text-xs text-slate-600">
-                Showing <strong>{filteredRecords.length}</strong> of{" "}
-                <strong>{records.length}</strong> outreach items
-              </p>
-
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="status-filter"
-                  className="text-xs font-medium text-slate-600"
-                >
-                  Filter by status:
-                </label>
-                <select
-                  id="status-filter"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(
-                      event.target.value as "ALL" | OutreachStatus
-                    )
-                  }
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="ALL">All statuses</option>
-                  {OUTREACH_STATUSES.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label} ({counts[s.value]})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {updateError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
-              >
-                {updateError}
-              </div>
-            )}
-
-            {filteredRecords.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-                <h2 className="text-base font-semibold text-slate-900">
-                  No outreach items with status &ldquo;{activeFilterLabel}&rdquo;
-                </h2>
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setStatusFilter("ALL")}
-                  className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition",
+                    statusFilter === "ALL"
+                      ? "border-violet-500/45 bg-violet-500/15 text-[var(--ds-text)]"
+                      : "border-[var(--ds-border)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
+                  )}
                 >
-                  Show All Items
+                  All
                 </button>
+                {OUTREACH_STATUSES.map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    onClick={() => setStatusFilter(s.value)}
+                    className={cn(
+                      "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition",
+                      statusFilter === s.value
+                        ? "border-violet-500/45 bg-violet-500/15 text-[var(--ds-text)]"
+                        : "border-[var(--ds-border)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
+                    )}
+                  >
+                    {s.label} ({counts[s.value]})
+                  </button>
+                ))}
+              </div>
+            </Card>
+
+            {actionMessage && (
+              <ToastBanner
+                variant="success"
+                title={actionMessage}
+                onClose={() => setActionMessage(null)}
+              />
+            )}
+
+            {/* KANBAN VIEW */}
+            {viewMode === "kanban" ? (
+              <div className="animate-fade-up-delay-2 grid gap-4 md:grid-cols-5">
+                {OUTREACH_STATUSES.map((col) => {
+                  const colItems = filteredRecords.filter(
+                    (r) => r.status === col.value
+                  );
+                  return (
+                    <div
+                      key={col.value}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => {
+                        if (draggedId) {
+                          void handleStatusChange(draggedId, col.value);
+                          setDraggedId(null);
+                        }
+                      }}
+                      className="flex min-h-[260px] flex-col rounded-2xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3"
+                    >
+                      <div className="mb-3 flex items-center justify-between">
+                        <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--ds-text-muted)] uppercase">
+                          {col.label}
+                        </span>
+                        <Badge variant="mono">{colItems.length}</Badge>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {colItems.map((record) => {
+                          const followUpDue = needsFollowUp(
+                            record.status,
+                            record.updated_at
+                          );
+                          return (
+                            <div
+                              key={record.id}
+                              draggable
+                              onDragStart={() => setDraggedId(record.id)}
+                              className="cursor-grab rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-2)] p-3 transition hover:border-[var(--ds-border-glow)] active:cursor-grabbing"
+                            >
+                              <p className="text-xs font-semibold text-[var(--ds-text)]">
+                                {record.founders?.name ?? "Founder"}
+                              </p>
+                              <p className="text-[11px] text-[var(--ds-text-muted)]">
+                                {record.founders?.startups?.name ?? ""}
+                              </p>
+                              <p className="mt-1.5 line-clamp-2 text-[11px] text-[var(--ds-text-subtle)]">
+                                {record.subject}
+                              </p>
+
+                              {followUpDue && (
+                                <Link
+                                  href={`/email/${record.founder_id}?followup=1`}
+                                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:underline"
+                                >
+                                  <Clock className="h-3 w-3" aria-hidden="true" />
+                                  Write follow-up
+                                </Link>
+                              )}
+
+                              <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--ds-border)] pt-2">
+                                <Link
+                                  href={`/email/${record.founder_id}`}
+                                  className="text-[11px] font-medium text-cyan-400 hover:underline"
+                                >
+                                  Open
+                                </Link>
+                                <span className="font-mono text-[10px] text-[var(--ds-text-subtle)]">
+                                  {formatDate(record.updated_at)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                    <thead className="bg-slate-50 text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                      <tr>
-                        <th className="px-4 py-3">Founder</th>
-                        <th className="px-4 py-3">Company</th>
-                        <th className="px-4 py-3">Draft / Follow-up</th>
-                        <th className="px-4 py-3">Date</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredRecords.map((row) => {
-                        const founderName =
-                          row.founders?.name ?? "Unknown founder";
-                        const founderRole = row.founders?.role ?? "";
-                        const startup = row.founders?.startups;
-                        const startupName = startup?.name ?? "Unknown company";
-                        const showFollowUp = needsFollowUp(
-                          row.status,
-                          row.updated_at
-                        );
+              /* TABLE / LIST VIEW */
+              <div className="animate-fade-up-delay-2 space-y-3">
+                {filteredRecords.map((record) => {
+                  const founderName = record.founders?.name ?? "Founder";
+                  const startupName =
+                    record.founders?.startups?.name ?? "Startup";
+                  const followUpDue = needsFollowUp(
+                    record.status,
+                    record.updated_at
+                  );
+                  const noteValue =
+                    notesDraft[record.id] !== undefined
+                      ? notesDraft[record.id]
+                      : record.notes ?? "";
+                  const showTimeline = expandedTimelineId === record.id;
 
-                        return (
-                          <tr key={row.id} className="align-top hover:bg-slate-50/70">
-                            <td className="px-4 py-4">
+                  return (
+                    <Card key={record.id} interactive className="space-y-3">
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/people/${record.founder_id}`}
+                              className="text-base font-semibold text-[var(--ds-text)] hover:text-cyan-400"
+                            >
+                              {founderName}
+                            </Link>
+                            <span className="text-xs text-[var(--ds-text-muted)]">
+                              · {startupName}
+                            </span>
+                            <Badge
+                              variant={statusBadgeVariant(record.status)}
+                              className="capitalize"
+                            >
+                              {record.status.replace("_", " ")}
+                            </Badge>
+                            {followUpDue && (
+                              <Badge variant="warning">Follow-up Due</Badge>
+                            )}
+                          </div>
+
+                          <p className="text-xs text-[var(--ds-text-muted)]">
+                            <span className="font-semibold text-[var(--ds-text)]">
+                              Subject:{" "}
+                            </span>
+                            {record.subject}
+                          </p>
+
+                          {followUpDue && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                              <span>
+                                {buildFollowUpSuggestion(
+                                  founderName,
+                                  startupName,
+                                  record.updated_at
+                                )}
+                              </span>
                               <Link
-                                href={`/people/${row.founder_id}`}
-                                className="font-semibold text-slate-900 hover:text-indigo-600 hover:underline"
+                                href={`/email/${record.founder_id}?followup=1`}
+                                className={cn(
+                                  buttonVariants({
+                                    variant: "primary",
+                                    size: "sm",
+                                  })
+                                )}
                               >
-                                {founderName}
+                                <Clock
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Write follow-up
                               </Link>
-                              {founderRole && (
-                                <p className="mt-0.5 text-xs text-slate-500">
-                                  {founderRole}
-                                </p>
+                            </div>
+                          )}
+
+                          {/* Notes Editor */}
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <input
+                              type="text"
+                              aria-label={`Notes for ${founderName}`}
+                              value={noteValue}
+                              onChange={(e) =>
+                                setNotesDraft((prev) => ({
+                                  ...prev,
+                                  [record.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Add private notes (e.g., referral, interview date)..."
+                              className="min-w-[200px] flex-1 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3 py-1.5 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-subtle)] focus:border-[var(--ds-border-glow)] focus:outline-none"
+                            />
+                            {notesDraft[record.id] !== undefined &&
+                              notesDraft[record.id] !== (record.notes ?? "") && (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={updatingId === record.id}
+                                  onClick={() => void handleSaveNotes(record.id)}
+                                >
+                                  Save Note
+                                </Button>
                               )}
-                            </td>
+                          </div>
+                        </div>
 
-                            <td className="px-4 py-4">
-                              <p className="font-medium text-slate-900">
-                                {startupName}
-                              </p>
-                              <p className="mt-0.5 text-xs text-slate-500">
-                                {[startup?.sector, startup?.city]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </p>
-                            </td>
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] text-[var(--ds-text-subtle)]">
+                            {formatDate(record.updated_at)}
+                          </span>
 
-                            <td className="max-w-sm px-4 py-4">
-                              <p className="font-medium text-slate-800">
-                                {row.subject}
-                              </p>
-                              {showFollowUp && (
-                                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                                  <p className="font-semibold">
-                                    Follow-up suggested
-                                  </p>
-                                  <p className="mt-0.5 leading-relaxed text-amber-900">
-                                    {buildFollowUpSuggestion(
-                                      founderName,
-                                      startupName,
-                                      row.updated_at
-                                    )}
-                                  </p>
-                                </div>
-                              )}
-                            </td>
+                          <select
+                            aria-label={`Status for ${founderName}`}
+                            disabled={updatingId === record.id}
+                            value={record.status}
+                            onChange={(e) =>
+                              void handleStatusChange(
+                                record.id,
+                                e.target.value as OutreachStatus
+                              )
+                            }
+                            className="h-8 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs text-[var(--ds-text)] focus:border-[var(--ds-border-glow)] focus:outline-none"
+                          >
+                            {OUTREACH_STATUSES.map((s) => (
+                              <option
+                                key={s.value}
+                                value={s.value}
+                                className="bg-[#121420]"
+                              >
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
 
-                            <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
-                              {formatDisplayDate(row.updated_at)}
-                            </td>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setExpandedTimelineId((prev) =>
+                                prev === record.id ? null : record.id
+                              )
+                            }
+                          >
+                            <History className="h-3.5 w-3.5" aria-hidden="true" />
+                            Timeline
+                          </Button>
 
-                            <td className="px-4 py-4">
-                              <div className="flex flex-col gap-1">
-                                <select
-                                  aria-label={`Status for ${founderName}`}
-                                  value={row.status}
-                                  disabled={updatingId === row.id}
-                                  onChange={(event) =>
-                                    void handleStatusChange(
-                                      row.id,
-                                      event.target.value as OutreachStatus
-                                    )
-                                  }
-                                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1 focus:outline-none ${
-                                    STATUS_BADGE_CLASSES[row.status]
-                                  }`}
+                          <Link
+                            href={`/email/${record.founder_id}`}
+                            className={cn(
+                              buttonVariants({ variant: "secondary", size: "sm" })
+                            )}
+                          >
+                            <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                            Composer
+                          </Link>
+
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            disabled={deletingId === record.id}
+                            onClick={() =>
+                              void handleDelete(record.id, founderName)
+                            }
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {showTimeline && (
+                        <div className="border-t border-[var(--ds-border)] pt-3">
+                          <p className="font-mono text-[10px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                            Status Timeline
+                          </p>
+                          {record.history && record.history.length > 0 ? (
+                            <ul className="mt-2 space-y-1.5 text-xs text-[var(--ds-text-muted)]">
+                              {record.history.map((h) => (
+                                <li
+                                  key={h.id}
+                                  className="flex items-center justify-between gap-2"
                                 >
-                                  {OUTREACH_STATUSES.map((option) => (
-                                    <option
-                                      key={option.value}
-                                      value={option.value}
-                                    >
-                                      {option.label}
-                                    </option>
-                                  ))}
-                                </select>
-                                {updatingId === row.id && (
-                                  <span className="text-[11px] text-slate-400">
-                                    Saving...
+                                  <span>
+                                    {h.from_status
+                                      ? `${h.from_status.replace("_", " ")} → ${h.to_status.replace("_", " ")}`
+                                      : `Created as ${h.to_status.replace("_", " ")}`}
                                   </span>
-                                )}
-                                {savedId === row.id && updatingId !== row.id && (
-                                  <span className="text-[11px] font-medium text-emerald-700">
-                                    Saved
+                                  <span className="font-mono text-[10px] text-[var(--ds-text-subtle)]">
+                                    {formatDate(h.changed_at)}
                                   </span>
-                                )}
-                              </div>
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-4 text-right">
-                              <div className="flex items-center justify-end gap-2">
-                                <Link
-                                  href={`/email/${row.founder_id}`}
-                                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                                >
-                                  Edit / Send →
-                                </Link>
-                                <button
-                                  type="button"
-                                  disabled={deletingId === row.id}
-                                  onClick={() => void handleDelete(row.id)}
-                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-                                >
-                                  Remove
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="mt-1 text-xs text-[var(--ds-text-subtle)]">
+                              No status changes recorded yet.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </>
         )}
       </div>
-    </main>
+    </AppShell>
   );
 }

@@ -185,13 +185,14 @@ async function run() {
       "User A must not update User B's profile"
     );
 
-    console.log("6. Creating outreach for User A and User B...");
+    console.log("6. Creating outreach, status_history, shortlist, and send log for User A and User B...");
     const { data: outA, error: outAErr } = await clientA
       .from("outreach")
       .insert({
         user_id: userAId,
         founder_id: founderId,
-        status: "drafted",
+        status: "draft",
+        notes: "A private note",
         subject: "Hello from A",
         body: "Body A",
       })
@@ -205,7 +206,8 @@ async function run() {
       .insert({
         user_id: userBId,
         founder_id: founderId,
-        status: "drafted",
+        status: "draft",
+        notes: "B private note",
         subject: "Hello from B",
         body: "Body B",
       })
@@ -214,11 +216,30 @@ async function run() {
     assert.ifError(outBErr);
     assert.equal(outB.user_id, userBId);
 
+    const { error: histBErr } = await clientB.from("status_history").insert({
+      user_id: userBId,
+      outreach_id: outB.id,
+      from_status: null,
+      to_status: "draft",
+    });
+    assert.ifError(histBErr);
+
+    const { error: shortBErr } = await clientB.from("shortlist").insert({
+      user_id: userBId,
+      founder_id: founderId,
+    });
+    assert.ifError(shortBErr);
+
+    const { error: logBErr } = await clientB.from("email_send_log").insert({
+      user_id: userBId,
+    });
+    assert.ifError(logBErr);
+
     console.log("7. Verifying duplicate outreach per (user_id, founder_id) is blocked...");
     const { error: dupOutErr } = await clientA.from("outreach").insert({
       user_id: userAId,
       founder_id: founderId,
-      status: "drafted",
+      status: "draft",
       subject: "Duplicate A",
       body: "Body A2",
     });
@@ -227,7 +248,7 @@ async function run() {
       "Duplicate (user_id, founder_id) outreach insert should fail unique constraint"
     );
 
-    console.log("8. Verifying User A cannot read, update, or delete User B's outreach...");
+    console.log("8. Verifying User A cannot read, update, or delete User B's outreach, history, shortlist, or send log...");
     const { data: aReadsBOut, error: aReadsBOutErr } = await clientA
       .from("outreach")
       .select("id, user_id, subject")
@@ -237,6 +258,39 @@ async function run() {
       aReadsBOut?.length ?? 0,
       0,
       "User A must not read User B's outreach"
+    );
+
+    const { data: aReadsBHist, error: aReadsBHistErr } = await clientA
+      .from("status_history")
+      .select("id")
+      .eq("user_id", userBId);
+    assert.ifError(aReadsBHistErr);
+    assert.equal(
+      aReadsBHist?.length ?? 0,
+      0,
+      "User A must not read User B's status_history"
+    );
+
+    const { data: aReadsBShort, error: aReadsBShortErr } = await clientA
+      .from("shortlist")
+      .select("id")
+      .eq("user_id", userBId);
+    assert.ifError(aReadsBShortErr);
+    assert.equal(
+      aReadsBShort?.length ?? 0,
+      0,
+      "User A must not read User B's shortlist"
+    );
+
+    const { data: aReadsBLog, error: aReadsBLogErr } = await clientA
+      .from("email_send_log")
+      .select("id")
+      .eq("user_id", userBId);
+    assert.ifError(aReadsBLogErr);
+    assert.equal(
+      aReadsBLog?.length ?? 0,
+      0,
+      "User A must not read User B's email_send_log"
     );
 
     const { data: aUpdatesBOut } = await clientA

@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { OutreachStatus } from "@/lib/types";
-
-const VALID_STATUSES = new Set<OutreachStatus>([
-  "draft",
-  "sent",
-  "replied",
-  "no_reply",
-  "meeting",
-]);
+import {
+  outreachPatchSchema,
+  outreachPostSchema,
+  uuidSchema,
+} from "@/lib/validation";
 
 export async function GET() {
   try {
@@ -22,15 +18,17 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const { data, error } = await supabase
-      .from("outreach")
-      .select(
-        `
+    const [{ data, error }, { data: historyRows }] = await Promise.all([
+      supabase
+        .from("outreach")
+        .select(
+          `
         id,
         user_id,
         founder_id,
         subject,
         body,
+        notes,
         status,
         created_at,
         updated_at,
@@ -47,15 +45,48 @@ export async function GET() {
           )
         )
       `
-      )
-      .eq("user_id", user.id)
-      .order("updated_at", { ascending: false });
+        )
+        .eq("user_id", user.id)
+        .order("updated_at", { ascending: false }),
+      supabase
+        .from("status_history")
+        .select("id, outreach_id, from_status, to_status, changed_at")
+        .eq("user_id", user.id)
+        .order("changed_at", { ascending: false }),
+    ]);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ outreach: data ?? [] });
+    const historyByOutreach = new Map<
+      string,
+      Array<{
+        id: string;
+        from_status: string | null;
+        to_status: string;
+        changed_at: string;
+      }>
+    >();
+
+    for (const h of historyRows ?? []) {
+      const key = String(h.outreach_id);
+      const list = historyByOutreach.get(key) ?? [];
+      list.push({
+        id: String(h.id),
+        from_status: h.from_status ? String(h.from_status) : null,
+        to_status: String(h.to_status),
+        changed_at: String(h.changed_at),
+      });
+      historyByOutreach.set(key, list);
+    }
+
+    const enriched = (data ?? []).map((row) => ({
+      ...row,
+      history: historyByOutreach.get(String(row.id)) ?? [],
+    }));
+
+    return NextResponse.json({ outreach: enriched });
   } catch (err) {
     return NextResponse.json(
       {
@@ -81,53 +112,58 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const payload = (await request.json()) as Record<string, unknown>;
-    const founderId =
-      typeof payload.founder_id === "string" ? payload.founder_id.trim() : "";
-    const subject =
-      typeof payload.subject === "string" ? payload.subject.trim() : "";
-    const body = typeof payload.body === "string" ? payload.body.trim() : "";
-    const rawStatus =
-      typeof payload.status === "string" ? payload.status.trim() : "draft";
-
-    if (!founderId) {
+    const rawPayload = await request.json();
+    const parsed = outreachPostSchema.safeParse(rawPayload);
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "founder_id is required." },
+        {
+          error:
+            parsed.error.issues[0]?.message ?? "Invalid outreach payload.",
+        },
         { status: 400 }
       );
     }
 
-    if (!VALID_STATUSES.has(rawStatus as OutreachStatus)) {
-      return NextResponse.json(
-        { error: `Invalid outreach status: ${rawStatus}` },
-        { status: 400 }
-      );
-    }
+    const { founder_id: founderId, subject, body, status: rawStatus, notes } =
+      parsed.data;
 
-    if (!subject || !body) {
-      return NextResponse.json(
-        { error: "Subject and email body cannot be empty." },
-        { status: 400 }
-      );
+    const { data: existing } = await supabase
+      .from("outreach")
+      .select("id, status")
+      .eq("user_id", user.id)
+      .eq("founder_id", founderId)
+      .maybeSingle();
+
+    const upsertRow: Record<string, unknown> = {
+      user_id: user.id,
+      founder_id: founderId,
+      subject,
+      body,
+      status: rawStatus,
+    };
+    if (notes !== undefined) {
+      upsertRow.notes = notes;
     }
 
     const { data, error } = await supabase
       .from("outreach")
-      .upsert(
-        {
-          user_id: user.id,
-          founder_id: founderId,
-          subject,
-          body,
-          status: rawStatus,
-        },
-        { onConflict: "user_id,founder_id" }
+      .upsert(upsertRow, { onConflict: "user_id,founder_id" })
+      .select(
+        "id, user_id, founder_id, subject, body, notes, status, created_at, updated_at"
       )
-      .select("id, user_id, founder_id, subject, body, status, created_at, updated_at")
       .single();
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (!existing || existing.status !== rawStatus) {
+      await supabase.from("status_history").insert({
+        user_id: user.id,
+        outreach_id: data.id,
+        from_status: existing?.status ?? null,
+        to_status: rawStatus,
+      });
     }
 
     return NextResponse.json({ outreach: data });
@@ -156,45 +192,69 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const payload = (await request.json()) as Record<string, unknown>;
-    const id = typeof payload.id === "string" ? payload.id.trim() : "";
-    const rawStatus =
-      typeof payload.status === "string" ? payload.status.trim() : "";
-
-    if (!id) {
+    const rawPayload = await request.json();
+    const parsed = outreachPatchSchema.safeParse(rawPayload);
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "id is required." },
+        {
+          error: parsed.error.issues[0]?.message ?? "Invalid update payload.",
+        },
         { status: 400 }
       );
     }
+    const { id, status: rawStatus, notes } = parsed.data;
 
-    if (!VALID_STATUSES.has(rawStatus as OutreachStatus)) {
-      return NextResponse.json(
-        { error: `Invalid outreach status: ${rawStatus}` },
-        { status: 400 }
-      );
-    }
-
-    const { data, error } = await supabase
+    const { data: existing } = await supabase
       .from("outreach")
-      .update({ status: rawStatus })
+      .select("id, status")
       .eq("id", id)
       .eq("user_id", user.id)
-      .select("id, user_id, founder_id, subject, body, status, created_at, updated_at")
       .maybeSingle();
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    if (!data) {
+    if (!existing) {
       return NextResponse.json(
         { error: "Outreach record not found." },
         { status: 404 }
       );
     }
 
-    return NextResponse.json({ outreach: data });
+    const updateFields: Record<string, unknown> = {};
+    if (rawStatus !== undefined) updateFields.status = rawStatus;
+    if (notes !== undefined) updateFields.notes = notes;
+
+    const { data, error } = await supabase
+      .from("outreach")
+      .update(updateFields)
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .select(
+        "id, user_id, founder_id, subject, body, notes, status, created_at, updated_at"
+      )
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (rawStatus !== undefined && existing.status !== rawStatus) {
+      await supabase.from("status_history").insert({
+        user_id: user.id,
+        outreach_id: data.id,
+        from_status: existing.status,
+        to_status: rawStatus,
+      });
+    }
+
+    const { data: historyRows } = await supabase
+      .from("status_history")
+      .select("id, from_status, to_status, changed_at")
+      .eq("outreach_id", data.id)
+      .eq("user_id", user.id)
+      .order("changed_at", { ascending: false });
+
+    return NextResponse.json({
+      outreach: { ...data, history: historyRows ?? [] },
+    });
   } catch (err) {
     return NextResponse.json(
       {
@@ -220,14 +280,16 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const id = request.nextUrl.searchParams.get("id")?.trim();
-
-    if (!id) {
+    const parsedId = uuidSchema.safeParse(
+      request.nextUrl.searchParams.get("id")
+    );
+    if (!parsedId.success) {
       return NextResponse.json(
-        { error: "id query parameter is required." },
+        { error: "Valid id query parameter is required." },
         { status: 400 }
       );
     }
+    const id = parsedId.data;
 
     const { data, error } = await supabase
       .from("outreach")

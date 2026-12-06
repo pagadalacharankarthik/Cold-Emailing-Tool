@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { scoreFounderAgainstProfile } from "@/lib/match";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Founder, Startup, UserProfile } from "@/lib/types";
+import { uuidSchema } from "@/lib/validation";
 
 export async function GET(
   _request: NextRequest,
@@ -19,13 +20,14 @@ export async function GET(
     }
 
     const { id } = await context.params;
-    const founderId = id?.trim();
-    if (!founderId) {
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) {
       return NextResponse.json(
-        { error: "Missing founder id." },
+        { error: "Invalid founder id." },
         { status: 400 }
       );
     }
+    const founderId = parsedId.data;
 
     const { data: founderRow, error: founderError } = await supabase
       .from("founders")

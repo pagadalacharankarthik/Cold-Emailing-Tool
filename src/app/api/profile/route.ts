@@ -1,21 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-
-function sanitizeStringArray(input: unknown): string[] {
-  if (!Array.isArray(input)) return [];
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const item of input) {
-    if (typeof item !== "string") continue;
-    const trimmed = item.trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(trimmed);
-  }
-  return result;
-}
+import { profileSchema } from "@/lib/validation";
 
 export async function GET() {
   try {
@@ -63,29 +48,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const body = (await request.json()) as Record<string, unknown>;
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    const city = typeof body.city === "string" ? body.city.trim() : "";
-    const education = sanitizeStringArray(body.education);
-    const companies = sanitizeStringArray(body.companies);
-    const skills = sanitizeStringArray(body.skills);
-    const interests = sanitizeStringArray(body.interests);
-
-    if (
-      !name &&
-      education.length === 0 &&
-      companies.length === 0 &&
-      skills.length === 0 &&
-      interests.length === 0
-    ) {
+    const rawBody = await request.json();
+    const parsed = profileSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
-        {
-          error:
-            "Add your name or at least one background detail (education, company, skill, or interest) before saving.",
-        },
+        { error: parsed.error.issues[0]?.message ?? "Invalid profile input." },
         { status: 400 }
       );
     }
+
+    const { name, city, education, companies, skills, interests } = parsed.data;
 
     const { data, error } = await supabase
       .from("profiles")
