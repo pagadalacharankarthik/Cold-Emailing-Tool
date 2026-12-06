@@ -1,4 +1,10 @@
-export type EmailStatus = "unverified" | "pattern_only" | "mx_valid" | "verified";
+export type EmailStatus =
+  | "unverified"
+  | "pattern_only"
+  | "mx_valid"
+  | "verified"
+  | "risky"
+  | "unknown";
 
 export type OutreachStatus =
   | "draft"
@@ -40,7 +46,8 @@ export interface StartupWithFounders extends Startup {
 
 export interface UserProfile {
   id?: string;
-  session_id: string;
+  user_id?: string;
+  session_id?: string;
   name: string;
   education: string[];
   companies: string[];
@@ -51,7 +58,8 @@ export interface UserProfile {
 
 export interface OutreachRecord {
   id: string;
-  session_id: string;
+  user_id?: string;
+  session_id?: string;
   founder_id: string;
   subject: string;
   body: string;

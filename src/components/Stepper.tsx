@@ -6,22 +6,36 @@ export interface StepItem {
   href?: string;
 }
 
-const STEPS: StepItem[] = [
-  { number: 1, title: "Add Background", href: "/start" },
-  { number: 2, title: "Find People", href: "/people" },
-  { number: 3, title: "Profile View" },
-  { number: 4, title: "Review & Send" },
-  { number: 5, title: "Track Outreach", href: "/tracker" },
-];
+export function Stepper({
+  currentStep,
+  founderId,
+}: {
+  currentStep: 1 | 2 | 3 | 4 | 5;
+  founderId?: string;
+}) {
+  const steps: StepItem[] = [
+    { number: 1, title: "Add Background", href: "/start" },
+    { number: 2, title: "Find People", href: "/people" },
+    {
+      number: 3,
+      title: "Profile View",
+      href: founderId ? `/people/${founderId}` : undefined,
+    },
+    {
+      number: 4,
+      title: "Review & Send",
+      href: founderId ? `/email/${founderId}` : undefined,
+    },
+    { number: 5, title: "Track Outreach", href: "/tracker" },
+  ];
 
-export function Stepper({ currentStep }: { currentStep: 1 | 2 | 3 | 4 | 5 }) {
   return (
     <nav
       aria-label="Outreach workflow steps"
       className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs"
     >
       <ol className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        {STEPS.map((step, index) => {
+        {steps.map((step, index) => {
           const isCurrent = step.number === currentStep;
           const isCompleted = step.number < currentStep;
 
@@ -35,7 +49,7 @@ export function Stepper({ currentStep }: { currentStep: 1 | 2 | 3 | 4 | 5 }) {
             ? "font-semibold text-slate-900"
             : isCompleted
             ? "font-medium text-slate-700"
-            : "font-medium text-slate-400";
+            : "font-medium text-slate-500";
 
           const content = (
             <div className="flex items-center gap-2.5">
@@ -52,7 +66,7 @@ export function Stepper({ currentStep }: { currentStep: 1 | 2 | 3 | 4 | 5 }) {
 
           return (
             <li key={step.number} className="flex items-center gap-2 sm:gap-3">
-              {step.href && (isCompleted || isCurrent) ? (
+              {step.href ? (
                 <Link
                   href={step.href}
                   className="rounded-lg px-1.5 py-1 transition hover:bg-slate-50"
@@ -60,9 +74,9 @@ export function Stepper({ currentStep }: { currentStep: 1 | 2 | 3 | 4 | 5 }) {
                   {content}
                 </Link>
               ) : (
-                <div className="px-1.5 py-1">{content}</div>
+                <div className="px-1.5 py-1 opacity-70">{content}</div>
               )}
-              {index < STEPS.length - 1 && (
+              {index < steps.length - 1 && (
                 <span
                   aria-hidden="true"
                   className="hidden h-px w-6 bg-slate-200 lg:inline-block"

@@ -1,27 +1,27 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import {
   rankFoundersForProfile,
   type FounderWithStartupRow,
 } from "@/lib/match";
-import { getSupabaseAdminClient } from "@/lib/supabase";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { UserProfile } from "@/lib/types";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const sessionId = request.nextUrl.searchParams.get("session_id")?.trim();
-    if (!sessionId) {
-      return NextResponse.json(
-        { error: "Missing session_id query parameter." },
-        { status: 400 }
-      );
-    }
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-    const supabase = getSupabaseAdminClient();
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
 
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
-      .select("id, session_id, name, education, companies, skills, interests, city")
-      .eq("session_id", sessionId)
+      .select("id, user_id, name, education, companies, skills, interests, city")
+      .eq("user_id", user.id)
       .maybeSingle();
 
     if (profileError) {

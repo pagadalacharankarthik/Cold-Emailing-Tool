@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Stepper } from "@/components/Stepper";
 import type { FounderMatch } from "@/lib/match";
-import { getOrCreateClientSessionId } from "@/lib/session-client";
 import type { UserProfile } from "@/lib/types";
 
 interface PeopleResponse {
@@ -14,6 +13,13 @@ interface PeopleResponse {
   cities: string[];
   error?: string;
 }
+
+const OVERLAP_PREFIX: Record<string, string> = {
+  college: "College",
+  company: "Company",
+  interest: "Interest",
+  city: "City",
+};
 
 function scoreBadgeStyle(score: number): string {
   if (score >= 6) {
@@ -41,10 +47,7 @@ export default function PeoplePage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fetchMatches = useCallback(async () => {
-    const sessionId = getOrCreateClientSessionId();
-    const res = await fetch(
-      `/api/people?session_id=${encodeURIComponent(sessionId)}`
-    );
+    const res = await fetch("/api/people");
     const json = (await res.json()) as PeopleResponse;
     if (!res.ok) {
       throw new Error(json.error ?? "Failed to load ranked founders.");
@@ -130,8 +133,8 @@ export default function PeoplePage() {
               Ranked Indian Startup Founders
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Scored deterministically from your saved background (+3 college,
-              +3 past company, +2 skill/interest, +1 city).
+              Ranked by shared colleges, past companies, skills, interests, and
+              location.
             </p>
           </div>
           <Link
@@ -354,7 +357,8 @@ export default function PeoplePage() {
                               key={`${overlap.kind}-${overlap.label}-${overlapIdx}`}
                               className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200/70"
                             >
-                              +{overlap.points} {overlap.label}
+                              {OVERLAP_PREFIX[overlap.kind] ?? "Match"}:{" "}
+                              {overlap.label}
                             </span>
                           ))}
                         </div>
@@ -363,13 +367,13 @@ export default function PeoplePage() {
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                       <Link
-                        href={`/founders/${match.founder.id}`}
+                        href={`/people/${match.founder.id}`}
                         className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
                       >
                         View Profile →
                       </Link>
                       <Link
-                        href={`/outreach/${match.founder.id}`}
+                        href={`/email/${match.founder.id}`}
                         className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
                       >
                         Draft Email →

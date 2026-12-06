@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function sanitizeStringArray(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
@@ -17,21 +17,22 @@ function sanitizeStringArray(input: unknown): string[] {
   return result;
 }
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const sessionId = request.nextUrl.searchParams.get("session_id")?.trim();
-    if (!sessionId) {
-      return NextResponse.json(
-        { error: "Missing session_id query parameter." },
-        { status: 400 }
-      );
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const supabase = getSupabaseAdminClient();
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, session_id, name, education, companies, skills, interests, city")
-      .eq("session_id", sessionId)
+      .select("id, user_id, name, education, companies, skills, interests, city")
+      .eq("user_id", user.id)
       .maybeSingle();
 
     if (error) {
@@ -43,9 +44,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          err instanceof Error
-            ? err.message
-            : "Failed to load profile from Supabase.",
+          err instanceof Error ? err.message : "Could not load your profile.",
       },
       { status: 500 }
     );
@@ -54,17 +53,17 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const sessionId =
-      typeof body.session_id === "string" ? body.session_id.trim() : "";
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-    if (!sessionId) {
-      return NextResponse.json(
-        { error: "session_id is required." },
-        { status: 400 }
-      );
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
+    const body = (await request.json()) as Record<string, unknown>;
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const city = typeof body.city === "string" ? body.city.trim() : "";
     const education = sanitizeStringArray(body.education);
@@ -88,12 +87,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const supabase = getSupabaseAdminClient();
     const { data, error } = await supabase
       .from("profiles")
       .upsert(
         {
-          session_id: sessionId,
+          user_id: user.id,
           name,
           education,
           companies,
@@ -101,9 +99,9 @@ export async function POST(request: NextRequest) {
           interests,
           city,
         },
-        { onConflict: "session_id" }
+        { onConflict: "user_id" }
       )
-      .select("id, session_id, name, education, companies, skills, interests, city")
+      .select("id, user_id, name, education, companies, skills, interests, city")
       .single();
 
     if (error) {
@@ -115,9 +113,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          err instanceof Error
-            ? err.message
-            : "Failed to save profile to Supabase.",
+          err instanceof Error ? err.message : "Could not save your profile.",
       },
       { status: 500 }
     );

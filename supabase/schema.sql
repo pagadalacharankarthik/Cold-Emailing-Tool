@@ -33,7 +33,7 @@ create table if not exists public.founders (
   public_profile_url text not null default '',
   email_guess text not null default '',
   email_status text not null default 'unverified'
-    check (email_status in ('unverified', 'pattern_only', 'mx_valid', 'verified')),
+    check (email_status in ('unverified', 'pattern_only', 'mx_valid', 'verified', 'risky', 'unknown')),
   source_url text not null,
   created_at timestamptz not null default now(),
   unique (startup_id, name)

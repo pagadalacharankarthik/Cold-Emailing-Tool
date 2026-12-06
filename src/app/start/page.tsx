@@ -1,32 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from "react";
 import { ChipInput } from "@/components/ChipInput";
 import { Stepper } from "@/components/Stepper";
 import { extractProfileFromText } from "@/lib/cv-parser";
 import { extractTextFromPdfFile, ScannedPdfError } from "@/lib/pdf-browser";
-import { getOrCreateClientSessionId } from "@/lib/session-client";
 
 const EMAIL_STORAGE_KEY = "cold_outreach_user_email";
-
-const SAMPLE_CV_TEXT = `Aarav Sharma
-aarav.sharma@example.com | Bengaluru, India
-
-Education
-B.Tech in Computer Science, IIT Bombay (2020 - 2024)
-
-Experience
-Software Engineer Intern, Razorpay (May 2023 - Aug 2023)
-Built payment gateway API tooling with TypeScript, Next.js, Node.js, and PostgreSQL.
-Research Intern, Flipkart (Dec 2022 - Feb 2023)
-Worked on Python ML pipelines, Docker, and Kubernetes deployments.
-
-Skills
-TypeScript, React, Next.js, Node.js, Python, PostgreSQL, GraphQL, Docker, Kubernetes, LLMs
-
-Interests
-Developer Tools, Fintech, AI Infrastructure, SaaS`;
 
 const CITY_SUGGESTIONS = [
   "Bengaluru",
@@ -41,7 +29,6 @@ const CITY_SUGGESTIONS = [
 export default function StartPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [sessionId, setSessionId] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [city, setCity] = useState("");
@@ -55,6 +42,7 @@ export default function StartPage() {
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isParsingPdf, setIsParsingPdf] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -64,55 +52,83 @@ export default function StartPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  const fetchSavedProfile = useCallback(async () => {
+    const cachedEmail = window.localStorage.getItem(EMAIL_STORAGE_KEY);
+    const res = await fetch("/api/profile");
+    const json = (await res.json()) as {
+      profile?: {
+        name?: string;
+        city?: string;
+        education?: string[];
+        companies?: string[];
+        skills?: string[];
+        interests?: string[];
+      } | null;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(json.error ?? "Could not load your saved background.");
+    }
+    return { cachedEmail, profile: json.profile ?? null };
+  }, []);
+
+  const handleRetryLoad = useCallback(async () => {
+    setIsInitialLoading(true);
+    setLoadError(null);
+    try {
+      const { cachedEmail, profile } = await fetchSavedProfile();
+      if (cachedEmail) setEmail(cachedEmail);
+      if (profile) {
+        setName(profile.name ?? "");
+        setCity(profile.city ?? "");
+        setEducation(profile.education ?? []);
+        setCompanies(profile.companies ?? []);
+        setSkills(profile.skills ?? []);
+        setInterests(profile.interests ?? []);
+      }
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : "Network error while loading your saved background."
+      );
+    } finally {
+      setIsInitialLoading(false);
+    }
+  }, [fetchSavedProfile]);
+
   useEffect(() => {
     let cancelled = false;
 
-    async function loadSavedProfile() {
-      const id = getOrCreateClientSessionId();
-      const cachedEmail = window.localStorage.getItem(EMAIL_STORAGE_KEY);
-
-      try {
-        const res = await fetch(
-          `/api/profile?session_id=${encodeURIComponent(id)}`
-        );
+    fetchSavedProfile()
+      .then(({ cachedEmail, profile }) => {
         if (cancelled) return;
-
-        setSessionId(id);
         if (cachedEmail) setEmail(cachedEmail);
-
-        if (!res.ok) return;
-        const json = (await res.json()) as {
-          profile?: {
-            name?: string;
-            city?: string;
-            education?: string[];
-            companies?: string[];
-            skills?: string[];
-            interests?: string[];
-          } | null;
-        };
-        if (cancelled || !json.profile) return;
-        setName(json.profile.name ?? "");
-        setCity(json.profile.city ?? "");
-        setEducation(json.profile.education ?? []);
-        setCompanies(json.profile.companies ?? []);
-        setSkills(json.profile.skills ?? []);
-        setInterests(json.profile.interests ?? []);
-      } catch {
-        if (!cancelled) {
-          setSessionId(id);
-          if (cachedEmail) setEmail(cachedEmail);
+        if (profile) {
+          setName(profile.name ?? "");
+          setCity(profile.city ?? "");
+          setEducation(profile.education ?? []);
+          setCompanies(profile.companies ?? []);
+          setSkills(profile.skills ?? []);
+          setInterests(profile.interests ?? []);
         }
-      } finally {
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Could not load your saved background."
+        );
+      })
+      .finally(() => {
         if (!cancelled) setIsInitialLoading(false);
-      }
-    }
+      });
 
-    void loadSavedProfile();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fetchSavedProfile]);
 
   function applyExtractedText(rawText: string, sourceLabel: string) {
     const extracted = extractProfileFromText(rawText);
@@ -137,7 +153,9 @@ export default function StartPage() {
     setSaveSuccess(false);
     setParseError(null);
     setParseNotice(
-      `Extracted ${totalFacts} structured facts from ${sourceLabel} locally in your browser. Review and edit the chips below before saving.`
+      totalFacts > 0
+        ? `Found ${totalFacts} details from ${sourceLabel}. Review or edit them below before saving.`
+        : `Read ${sourceLabel}, but no matching colleges, companies, or skills were detected automatically. Add your details below.`
     );
   }
 
@@ -164,9 +182,7 @@ export default function StartPage() {
         setParseError(err.message);
       } else {
         setParseError(
-          err instanceof Error
-            ? err.message
-            : "Failed to read PDF in the browser."
+          err instanceof Error ? err.message : "Could not read this PDF file."
         );
       }
     } finally {
@@ -195,24 +211,32 @@ export default function StartPage() {
     setParseError(null);
     setParseNotice(null);
     if (pastedText.trim().length < 15) {
-      setParseError("Please paste at least a short CV/bio snippet to extract facts.");
+      setParseError(
+        "Please paste at least a short CV or bio snippet to extract your background."
+      );
       return;
     }
-    applyExtractedText(pastedText, "pasted text");
+    applyExtractedText(pastedText, "your pasted text");
   }
 
-  function handleLoadSample() {
-    setPastedText(SAMPLE_CV_TEXT);
+  function handleClearForm() {
+    setName("");
+    setCity("");
+    setEducation([]);
+    setCompanies([]);
+    setSkills([]);
+    setInterests([]);
+    setPastedText("");
     setUploadedFileName(null);
-    applyExtractedText(SAMPLE_CV_TEXT, "sample profile");
+    setParseError(null);
+    setParseNotice(null);
+    setSaveError(null);
+    setSaveSuccess(false);
   }
 
   async function handleSaveProfile() {
     setSaveError(null);
     setSaveSuccess(false);
-
-    const activeSessionId = sessionId || getOrCreateClientSessionId();
-    if (!sessionId) setSessionId(activeSessionId);
 
     if (email.trim()) {
       window.localStorage.setItem(EMAIL_STORAGE_KEY, email.trim());
@@ -224,7 +248,6 @@ export default function StartPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          session_id: activeSessionId,
           name,
           city,
           education,
@@ -236,14 +259,16 @@ export default function StartPage() {
 
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setSaveError(json.error ?? "Could not save your profile.");
+        setSaveError(json.error ?? "Could not save your background.");
         return;
       }
 
       setSaveSuccess(true);
     } catch (err) {
       setSaveError(
-        err instanceof Error ? err.message : "Network error while saving profile."
+        err instanceof Error
+          ? err.message
+          : "Network error while saving your background."
       );
     } finally {
       setIsSaving(false);
@@ -262,26 +287,17 @@ export default function StartPage() {
       <div className="space-y-6">
         <Stepper currentStep={1} />
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
-              Step 1 of 5 · Add Background
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-              Tell us about your background
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Upload your CV PDF (parsed locally in your browser—it never leaves
-              your device) or fill in your details directly.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleLoadSample}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-xs transition hover:bg-slate-100"
-          >
-            Load Sample CV
-          </button>
+        <div>
+          <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
+            Step 1 of 5 · Add Background
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            Tell us about your background
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Upload your CV PDF or fill in your details below so we can match you
+            with relevant Indian startup founders.
+          </p>
         </div>
 
         {/* Upload / Extract Card */}
@@ -301,12 +317,12 @@ export default function StartPage() {
           >
             <p className="text-sm font-medium text-slate-800">
               {isParsingPdf
-                ? `Reading ${uploadedFileName ?? "PDF"} in your browser...`
+                ? `Reading ${uploadedFileName ?? "your PDF"}...`
                 : "Drop your CV PDF here, or choose a file"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              100% client-side extraction via pdf.js + deterministic rules. No
-              AI API calls, no server file upload.
+              Your CV stays private on your device—only the confirmed facts
+              below are saved.
             </p>
 
             <input
@@ -358,7 +374,7 @@ export default function StartPage() {
                 onClick={handleParsePastedText}
                 className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
               >
-                Extract Facts from Text
+                Extract Details from Text
               </button>
             </div>
           )}
@@ -368,7 +384,7 @@ export default function StartPage() {
               role="alert"
               className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
             >
-              <p className="font-semibold">Could not extract text from PDF</p>
+              <p className="font-semibold">Could not read CV</p>
               <p className="mt-0.5 text-xs text-red-800">{parseError}</p>
             </div>
           )}
@@ -385,18 +401,39 @@ export default function StartPage() {
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Review &amp; Edit Extracted Facts
+                Your Profile Details
               </h2>
               <p className="text-xs text-slate-500">
-                Only facts shown here will be used for matching and cold emails.
+                Only verified details shown here will appear in your matches and
+                outreach emails.
               </p>
             </div>
-            {sessionId && (
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 font-mono text-[11px] text-slate-500">
-                Session: {sessionId.slice(0, 8)}...
-              </span>
+            {hasAnyFact && (
+              <button
+                type="button"
+                onClick={handleClearForm}
+                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+              >
+                Clear Fields
+              </button>
             )}
           </div>
+
+          {loadError && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+            >
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={() => void handleRetryLoad()}
+                className="rounded-md bg-red-700 px-3 py-1 font-semibold text-white hover:bg-red-800"
+              >
+                Try Again
+              </button>
+            </div>
+          )}
 
           {isInitialLoading ? (
             <div className="space-y-4 py-4" aria-busy="true">
@@ -419,7 +456,7 @@ export default function StartPage() {
                     type="text"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    placeholder="e.g., Aarav Sharma"
+                    placeholder="Your full name"
                     className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
                   />
                 </div>
@@ -429,7 +466,7 @@ export default function StartPage() {
                     htmlFor="profile-email"
                     className="block text-sm font-medium text-slate-800"
                   >
-                    Your Email (for test sends)
+                    Your Email (for test previews)
                   </label>
                   <input
                     id="profile-email"
@@ -470,8 +507,8 @@ export default function StartPage() {
                 label="Education"
                 items={education}
                 onChange={setEducation}
-                placeholder="Type college/university and press Enter (e.g., IIT Delhi)"
-                helperText="Matched against Indian colleges (IITs, NITs, BITS, IIITs, IIMs) + University/College/Institute patterns."
+                placeholder="Type college or university and press Enter"
+                helperText="Add your colleges, universities, or institutes."
               />
 
               <ChipInput
@@ -479,8 +516,8 @@ export default function StartPage() {
                 label="Past Companies"
                 items={companies}
                 onChange={setCompanies}
-                placeholder="Type company name and press Enter (e.g., Flipkart)"
-                helperText="Matched against companies from founders.csv and well-known tech/consulting employers."
+                placeholder="Type past company or internship and press Enter"
+                helperText="Add employers or startups you have worked with."
               />
 
               <ChipInput
@@ -488,7 +525,7 @@ export default function StartPage() {
                 label="Skills"
                 items={skills}
                 onChange={setSkills}
-                placeholder="Type skill and press Enter (e.g., TypeScript, Python)"
+                placeholder="Type a skill and press Enter (e.g., TypeScript, Python)"
               />
 
               <ChipInput
@@ -496,13 +533,13 @@ export default function StartPage() {
                 label="Interests & Target Sectors"
                 items={interests}
                 onChange={setInterests}
-                placeholder="Type sector/interest and press Enter (e.g., AI, Fintech)"
+                placeholder="Type sector or interest and press Enter (e.g., AI, Fintech)"
               />
 
               {!hasAnyFact && (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-                  Upload a PDF above, click <strong>Load Sample CV</strong>, or
-                  add your details manually to unlock Step 2 matching.
+                  Upload a CV PDF above or enter your education, companies,
+                  skills, or interests to start finding matching founders.
                 </div>
               )}
 
@@ -517,9 +554,7 @@ export default function StartPage() {
 
               {saveSuccess && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                  <span>
-                    Background saved to Supabase for your session.
-                  </span>
+                  <span>Your background has been saved.</span>
                   <Link
                     href="/people"
                     className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-800"
@@ -529,17 +564,14 @@ export default function StartPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <p className="text-xs text-slate-500">
-                  Saved privately to your session in Supabase.
-                </p>
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={handleSaveProfile}
                   className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isSaving ? "Saving Profile..." : "Save Profile"}
+                  {isSaving ? "Saving..." : "Save Profile"}
                 </button>
               </div>
             </div>
