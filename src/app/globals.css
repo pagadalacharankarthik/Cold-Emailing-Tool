@@ -123,13 +123,19 @@ body {
 }
 
 .editorial-card {
-  background-color: var(--card);
+  background-color: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: var(--shadow-card);
   transition: transform var(--dur-base) var(--ease-emphasized),
     box-shadow var(--dur-base) var(--ease-emphasized),
     border-color var(--dur-fast) var(--ease-standard);
+}
+
+:root[data-theme="dark"] .editorial-card {
+  background-color: rgba(23, 26, 35, 0.82);
 }
 
 .editorial-card-hover:hover {

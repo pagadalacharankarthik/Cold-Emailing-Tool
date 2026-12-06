@@ -71,7 +71,6 @@ function LoginForm() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [isDemoLoading, setIsDemoLoading] = useState(false);
   const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<
     string | null
   >(null);
@@ -217,26 +216,6 @@ function LoginForm() {
     }
   }
 
-  async function handleDemoLogin() {
-    setErrorMessage(null);
-    setInfoMessage(null);
-    setIsDemoLoading(true);
-    try {
-      const res = await fetch("/api/auth/demo", { method: "POST" });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok) {
-        setErrorMessage(json.error ?? "Could not sign in to demo account.");
-        return;
-      }
-      router.push(nextPath);
-      router.refresh();
-    } catch {
-      setErrorMessage("Network error while signing in to demo account.");
-    } finally {
-      setIsDemoLoading(false);
-    }
-  }
-
   async function handleGoogleLogin() {
     setErrorMessage(null);
     setIsGoogleLoading(true);
@@ -268,8 +247,8 @@ function LoginForm() {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden"
       >
-        <div className="absolute -top-40 left-1/3 h-96 w-96 rounded-full bg-violet-600/15 blur-[130px]" />
-        <div className="absolute bottom-0 right-1/4 h-80 w-80 rounded-full bg-cyan-500/10 blur-[130px]" />
+        <div className="absolute -top-40 left-1/3 h-96 w-96 rounded-full bg-[#0F7B6C]/10 blur-[130px]" />
+        <div className="absolute bottom-0 right-1/4 h-80 w-80 rounded-full bg-[#FF6B4A]/10 blur-[130px]" />
       </div>
 
       <header className="relative z-10 border-b border-[var(--ds-border)] bg-[var(--ds-bg)]/80 backdrop-blur-xl">
@@ -461,7 +440,7 @@ function LoginForm() {
                     {mode === "signin" && (
                       <Link
                         href="/forgot-password"
-                        className="text-xs font-medium text-cyan-400 hover:underline"
+                        className="text-xs font-medium text-[var(--primary)] hover:underline"
                       >
                         Forgot password?
                       </Link>
@@ -545,19 +524,6 @@ function LoginForm() {
                   </Button>
                 </div>
               )}
-
-              <div className="mt-5 border-t border-[var(--ds-border)] pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-full"
-                  disabled={isDemoLoading}
-                  onClick={handleDemoLogin}
-                >
-                  {isDemoLoading ? "Signing in to demo..." : "Use demo account"}
-                </Button>
-              </div>
             </>
           )}
         </Card>

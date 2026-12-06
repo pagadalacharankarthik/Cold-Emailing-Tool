@@ -335,7 +335,15 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
   const ringOffset = ringCircumference * (1 - heroScore / 10);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--ink)]">
+      {/* Subtle warm editorial ambient highlights (emerald & coral) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        <div className="absolute -top-32 left-1/4 h-[26rem] w-[26rem] rounded-full bg-[#0F7B6C]/10 blur-[120px]" />
+        <div className="absolute top-1/3 right-1/6 h-[22rem] w-[22rem] rounded-full bg-[#FF6B4A]/10 blur-[120px]" />
+      </div>
       {/* 1. STICKY NAV */}
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
