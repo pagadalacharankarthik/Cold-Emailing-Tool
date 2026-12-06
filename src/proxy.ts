@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   "/email",
   "/tracker",
   "/explore",
+  "/settings",
 ];
 
 function isProtectedPath(pathname: string): boolean {

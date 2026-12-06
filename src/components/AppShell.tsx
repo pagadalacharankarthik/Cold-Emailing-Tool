@@ -6,17 +6,25 @@ import { useRouter } from "next/navigation";
 import {
   Compass,
   FileText,
+  HelpCircle,
+  Keyboard,
   LayoutDashboard,
   ListChecks,
   LogOut,
   Mail,
-  Moon,
-  Sun,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PlayCircle,
+  Search,
+  Settings,
   User,
   Users,
+  X,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { ProductTour } from "./ProductTour";
+import { ThemeToggleButton } from "./ThemeToggle";
 
 export interface NavItem {
   key: "dashboard" | "start" | "people" | "emails" | "tracker" | "explore";
@@ -41,6 +49,23 @@ const SIDEBAR_ITEMS: NavItem[] = [
   { key: "explore", label: "Explore", href: "/explore", icon: Compass },
 ];
 
+const COMMAND_PAGES = [
+  { label: "Dashboard", href: "/dashboard", hint: "G then D" },
+  { label: "Start (Add Background)", href: "/start", hint: "G then S" },
+  { label: "People (Ranked Matches)", href: "/people", hint: "G then P" },
+  { label: "Emails (Saved Drafts)", href: "/email", hint: "Step 4" },
+  { label: "Tracker (Outreach)", href: "/tracker", hint: "G then T" },
+  { label: "Explore Startups", href: "/explore", hint: "Directory" },
+  { label: "Settings & Export", href: "/settings", hint: "Account" },
+];
+
+interface PaletteFounder {
+  id: string;
+  name: string;
+  startupName: string;
+  role: string;
+}
+
 interface AppShellProps {
   children: React.ReactNode;
   activeNav?: NavItem["key"];
@@ -52,19 +77,46 @@ interface AppShellProps {
 
 let cachedUserEmail: string | null = null;
 
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    target.isContentEditable
+  );
+}
+
 export function AppShell({
   children,
   activeNav,
   userEmail = null,
-  searchValue = "",
+  searchValue,
   onSearchChange,
-  showSearch = true,
+  showSearch,
 }: AppShellProps) {
   const router = useRouter();
-  const [theme, setTheme] = React.useState<"dark" | "light">("dark");
+  const [collapsed, setCollapsed] = React.useState(false);
   const [resolvedEmail, setResolvedEmail] = React.useState<string | null>(
     userEmail ?? cachedUserEmail
   );
+
+  const [helpOpen, setHelpOpen] = React.useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [paletteQuery, setPaletteQuery] = React.useState("");
+  const [paletteFounders, setPaletteFounders] = React.useState<
+    PaletteFounder[]
+  >([]);
+
+  const helpRef = React.useRef<HTMLDivElement>(null);
+  const paletteInputRef = React.useRef<HTMLInputElement>(null);
+  const pendingGRef = React.useRef<number | null>(null);
+
+  void searchValue;
+  void onSearchChange;
+  void showSearch;
 
   React.useEffect(() => {
     if (userEmail) {
@@ -87,11 +139,92 @@ export function AppShell({
     };
   }, [userEmail]);
 
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    window.localStorage.setItem("fr_theme", next);
-  }
+  // Close Help dropdown on outside click
+  React.useEffect(() => {
+    function onDocClick(e: MouseEvent) {
+      if (helpRef.current && !helpRef.current.contains(e.target as Node)) {
+        setHelpOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  // Lazily fetch founders when Command Palette opens
+  React.useEffect(() => {
+    if (!paletteOpen) return;
+    const t = window.setTimeout(() => paletteInputRef.current?.focus(), 30);
+    if (paletteFounders.length === 0) {
+      fetch("/api/people")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (json?.matches && Array.isArray(json.matches)) {
+            setPaletteFounders(
+              json.matches.slice(0, 40).map(
+                (m: {
+                  founder: { id: string; name: string; role: string };
+                  startup: { name: string };
+                }) => ({
+                  id: m.founder.id,
+                  name: m.founder.name,
+                  role: m.founder.role,
+                  startupName: m.startup.name,
+                })
+              )
+            );
+          }
+        })
+        .catch(() => {});
+    }
+    return () => window.clearTimeout(t);
+  }, [paletteOpen, paletteFounders.length]);
+
+  // Global keyboard shortcuts (Cmd/Ctrl+K, ?, G then D/S/P/T)
+  React.useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if (e.key === "Escape") {
+        setPaletteOpen(false);
+        setShortcutsOpen(false);
+        setHelpOpen(false);
+        return;
+      }
+
+      if (isTypingTarget(e.target)) return;
+
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      if (key === "g" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (pendingGRef.current) window.clearTimeout(pendingGRef.current);
+        pendingGRef.current = window.setTimeout(() => {
+          pendingGRef.current = null;
+        }, 900);
+        return;
+      }
+
+      if (pendingGRef.current) {
+        window.clearTimeout(pendingGRef.current);
+        pendingGRef.current = null;
+        if (key === "d") router.push("/dashboard");
+        else if (key === "s") router.push("/start");
+        else if (key === "p") router.push("/people");
+        else if (key === "t") router.push("/tracker");
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [router]);
 
   async function handleSignOut() {
     cachedUserEmail = null;
@@ -99,90 +232,110 @@ export function AppShell({
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.signOut();
     } catch {
-      // Ignore sign-out errors in preview shell
+      // Ignore sign-out errors
     }
     router.push("/login");
     router.refresh();
   }
 
-  function isItemActive(item: NavItem): boolean {
-    return activeNav === item.key;
+  function handleReplayTour() {
+    setHelpOpen(false);
+    window.dispatchEvent(new Event("fr-replay-tour"));
   }
 
-  void searchValue;
-  void onSearchChange;
-  void showSearch;
+  const filteredPages = React.useMemo(() => {
+    const q = paletteQuery.trim().toLowerCase();
+    if (!q) return COMMAND_PAGES;
+    return COMMAND_PAGES.filter((p) => p.label.toLowerCase().includes(q));
+  }, [paletteQuery]);
+
+  const filteredFounders = React.useMemo(() => {
+    const q = paletteQuery.trim().toLowerCase();
+    if (!q) return paletteFounders.slice(0, 5);
+    return paletteFounders
+      .filter(
+        (f) =>
+          f.name.toLowerCase().includes(q) ||
+          f.startupName.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [paletteQuery, paletteFounders]);
 
   return (
-    <div
-      data-theme={theme}
-      className="ds-root relative flex min-h-screen flex-col md:flex-row"
-    >
-      {/* Subtle ambient radial glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-violet-600/10 blur-[120px]" />
-        <div className="absolute top-1/3 right-1/6 h-80 w-80 rounded-full bg-cyan-500/8 blur-[120px]" />
-      </div>
-
-      {/* Desktop Left Sidebar (sticky so it stays fixed while scrolling) */}
+    <div className="ds-root relative flex min-h-screen flex-col md:flex-row">
+      {/* Desktop Left Sidebar (Collapsible + Sticky) */}
       <aside
+        data-tour="sidebar"
         aria-label="Primary navigation"
-        className="relative z-20 hidden w-64 shrink-0 flex-col border-r border-[var(--ds-border)] bg-[var(--ds-bg-elevated)]/95 px-4 py-5 backdrop-blur-xl md:sticky md:top-0 md:flex md:h-screen md:overflow-y-auto"
+        className={cn(
+          "relative z-20 hidden shrink-0 flex-col border-r border-[var(--border)] bg-[var(--card)] py-5 transition-[width] duration-200 md:sticky md:top-0 md:flex md:h-screen md:overflow-y-auto",
+          collapsed ? "w-20 px-2.5" : "w-64 px-4"
+        )}
       >
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
-        >
-          <span className="ds-gradient-primary flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold tracking-tight text-white shadow-[0_6px_20px_-4px_rgba(124,58,237,0.6)]">
-            FR
-          </span>
-          <div className="flex flex-col">
-            <span className="text-sm font-semibold tracking-tight text-[var(--ds-text)]">
-              FounderReach
+        <div className="flex items-center justify-between gap-2 px-1">
+          <Link
+            href="/dashboard"
+            className="flex items-center gap-2.5 rounded-xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-xs font-bold tracking-tight text-[var(--primary-ink)]">
+              FR
             </span>
-            <span className="font-mono text-[10px] tracking-widest text-[var(--ds-text-subtle)] uppercase">
-              India · Outreach
-            </span>
-          </div>
-        </Link>
+            {!collapsed && (
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold tracking-tight text-[var(--ink)]">
+                  FounderReach
+                </span>
+                <span className="font-mono text-[10px] tracking-widest text-[var(--muted)] uppercase">
+                  India
+                </span>
+              </div>
+            )}
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] md:inline-flex"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
 
         <div className="mt-7">
-          <p className="px-2.5 font-mono text-[10px] font-medium tracking-widest text-[var(--ds-text-subtle)] uppercase">
-            Workspace
-          </p>
+          {!collapsed && (
+            <p className="px-2.5 font-mono text-[10px] font-medium tracking-widest text-[var(--muted)] uppercase">
+              Workspace
+            </p>
+          )}
           <nav className="mt-2 space-y-1">
             {SIDEBAR_ITEMS.map((item) => {
               const Icon = item.icon;
-              const active = isItemActive(item);
+              const active = activeNav === item.key;
               return (
                 <Link
                   key={item.key}
                   href={item.href}
+                  title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]",
+                    "group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
                     active
-                      ? "border border-violet-500/35 bg-violet-500/12 text-[var(--ds-text)] shadow-[0_0_24px_-8px_rgba(124,58,237,0.45)]"
-                      : "border border-transparent text-[var(--ds-text-muted)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-surface-2)] hover:text-[var(--ds-text)]"
+                      ? "border border-[var(--primary)]/35 bg-[var(--primary)]/10 text-[var(--primary)]"
+                      : "border border-transparent text-[var(--muted)] hover:border-[var(--border)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
+                    collapsed && "justify-center px-2"
                   )}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Icon
-                      className={cn(
-                        "h-4 w-4 transition-colors",
-                        active
-                          ? "text-cyan-400"
-                          : "text-[var(--ds-text-subtle)] group-hover:text-[var(--ds-text)]"
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span>{item.label}</span>
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {!collapsed && <span>{item.label}</span>}
                   </span>
-                  {item.badge && (
-                    <span className="font-mono text-[10px] text-[var(--ds-text-subtle)]">
+                  {!collapsed && item.badge && (
+                    <span className="font-mono text-[10px] text-[var(--muted)]">
                       {item.badge}
                     </span>
                   )}
@@ -192,29 +345,44 @@ export function AppShell({
           </nav>
         </div>
 
-        <div className="mt-auto space-y-3 pt-6">
-          <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3">
+        {/* Bottom Profile & Settings */}
+        <div className="mt-auto space-y-2 pt-6">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/20 text-violet-300 [.ds-root[data-theme='light']_&]:text-violet-700">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[var(--primary)]">
                 <User className="h-4 w-4" aria-hidden="true" />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-mono text-[10px] tracking-wider text-[var(--ds-text-subtle)] uppercase">
-                  Profile
-                </p>
-                <p className="truncate text-xs font-medium text-[var(--ds-text)]">
-                  {resolvedEmail ?? "\u00A0"}
-                </p>
-              </div>
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-[10px] tracking-wider text-[var(--muted)] uppercase">
+                    Account
+                  </p>
+                  <p className="truncate text-xs font-medium text-[var(--ink)]">
+                    {resolvedEmail ?? "\u00A0"}
+                  </p>
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-2)] py-1.5 text-xs font-medium text-[var(--ds-text-muted)] transition hover:border-[var(--ds-border-strong)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Log out</span>
-            </button>
+
+            {!collapsed && (
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                <Link
+                  href="/settings"
+                  className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] py-1.5 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--border-strong)]"
+                >
+                  <Settings className="h-3 w-3" aria-hidden="true" />
+                  Settings
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] py-1.5 text-xs font-medium text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+                >
+                  <LogOut className="h-3 w-3" aria-hidden="true" />
+                  Log out
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </aside>
@@ -222,43 +390,105 @@ export function AppShell({
       {/* Main Column */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[var(--ds-border)] bg-[var(--ds-bg)]/80 px-4 backdrop-blur-xl sm:px-6">
-          <div className="flex items-center gap-3 md:hidden">
-            <span className="ds-gradient-primary flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold tracking-tight text-white">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg)]/90 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex items-center gap-2.5 md:hidden">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--primary)] text-[11px] font-bold text-[var(--primary-ink)]">
               FR
             </span>
-            <span className="text-sm font-semibold tracking-tight text-[var(--ds-text)]">
+            <span className="text-sm font-semibold tracking-tight">
               FounderReach
             </span>
           </div>
 
-          <div className="hidden flex-1 md:block" />
+          <button
+            type="button"
+            data-tour="command-palette"
+            onClick={() => setPaletteOpen(true)}
+            className="hidden h-9 w-full max-w-sm items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 text-xs text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] md:inline-flex"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              Jump to pages or founders...
+            </span>
+            <kbd className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[10px]">
+              ⌘K
+            </kbd>
+          </button>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={toggleTheme}
-              aria-label={
-                theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
-              }
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] text-[var(--ds-text-muted)] transition hover:border-[var(--ds-border-strong)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Open quick search"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--muted)] md:hidden"
             >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
+              <Search className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <button
-              type="button"
-              onClick={handleSignOut}
-              aria-label="Log out"
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3 text-xs font-medium text-[var(--ds-text-muted)] transition hover:border-[var(--ds-border-strong)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)] md:hidden"
+            <ThemeToggleButton />
+
+            {/* Help Menu */}
+            <div className="relative" ref={helpRef}>
+              <button
+                type="button"
+                onClick={() => setHelpOpen((prev) => !prev)}
+                aria-expanded={helpOpen}
+                aria-haspopup="menu"
+                aria-label="Help menu"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              >
+                <HelpCircle className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Help</span>
+              </button>
+
+              {helpOpen && (
+                <div
+                  role="menu"
+                  className="animate-scale-in absolute right-0 mt-2 w-52 rounded-xl border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleReplayTour}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                  >
+                    <PlayCircle className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+                    Replay product tour
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      setShortcutsOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Keyboard className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
+                      Keyboard shortcuts
+                    </span>
+                    <kbd className="font-mono text-[10px] text-[var(--muted)]">?</kbd>
+                  </button>
+                  <a
+                    href="mailto:support@founderreach.in"
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
+                    Contact support
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--muted)] md:hidden"
             >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Log out</span>
-            </button>
+              <Settings className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
         </header>
 
@@ -271,21 +501,21 @@ export function AppShell({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--ds-border)] bg-[var(--ds-bg-elevated)]/95 px-2 py-2 backdrop-blur-xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border)] bg-[var(--card)]/95 px-2 py-2 backdrop-blur-md md:hidden"
       >
         {SIDEBAR_ITEMS.map((item) => {
           const Icon = item.icon;
-          const active = isItemActive(item);
+          const active = activeNav === item.key;
           return (
             <Link
               key={item.key}
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]",
+                "flex flex-col items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-medium transition",
                 active
-                  ? "text-cyan-400"
-                  : "text-[var(--ds-text-subtle)] hover:text-[var(--ds-text)]"
+                  ? "text-[var(--primary)]"
+                  : "text-[var(--muted)] hover:text-[var(--ink)]"
               )}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -294,6 +524,147 @@ export function AppShell({
           );
         })}
       </nav>
+
+      {/* Command Palette Modal (Cmd/Ctrl+K) */}
+      {paletteOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Command palette"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-20 backdrop-blur-xs"
+          onClick={() => setPaletteOpen(false)}
+        >
+          <div
+            className="animate-scale-in w-full max-w-lg overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3">
+              <Search className="h-4 w-4 text-[var(--muted)]" aria-hidden="true" />
+              <input
+                ref={paletteInputRef}
+                type="text"
+                value={paletteQuery}
+                onChange={(e) => setPaletteQuery(e.target.value)}
+                placeholder="Type a page or founder name..."
+                className="w-full bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(false)}
+                aria-label="Close command palette"
+                className="rounded-lg p-1 text-[var(--muted)] hover:text-[var(--ink)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto p-2">
+              <p className="px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                Pages
+              </p>
+              {filteredPages.map((p) => (
+                <button
+                  key={p.href}
+                  type="button"
+                  onClick={() => {
+                    setPaletteOpen(false);
+                    setPaletteQuery("");
+                    router.push(p.href);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                >
+                  <span>{p.label}</span>
+                  <span className="font-mono text-[11px] text-[var(--muted)]">
+                    {p.hint}
+                  </span>
+                </button>
+              ))}
+
+              {filteredFounders.length > 0 && (
+                <>
+                  <p className="mt-2 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                    Founders
+                  </p>
+                  {filteredFounders.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        setPaletteOpen(false);
+                        setPaletteQuery("");
+                        router.push(`/people/${f.id}`);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                    >
+                      <span>
+                        {f.name}{" "}
+                        <span className="text-xs text-[var(--muted)]">
+                          · {f.startupName}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--primary)]">
+                        Profile
+                      </span>
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Keyboard Shortcuts Modal (?) */}
+      {shortcutsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Keyboard shortcuts"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-xs"
+          onClick={() => setShortcutsOpen(false)}
+        >
+          <div
+            className="animate-scale-in w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+              <h2 className="text-base font-semibold text-[var(--ink)]">
+                Keyboard Shortcuts
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="Close shortcuts"
+                className="rounded-lg p-1 text-[var(--muted)] hover:text-[var(--ink)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2.5 text-xs">
+              {[
+                ["Cmd / Ctrl + K", "Open Command Palette"],
+                ["G then D", "Go to Dashboard"],
+                ["G then S", "Go to Start (Background)"],
+                ["G then P", "Go to People (Matches)"],
+                ["G then T", "Go to Outreach Tracker"],
+                ["?", "Show / hide this shortcut list"],
+                ["Esc", "Close active modal"],
+              ].map(([keys, desc]) => (
+                <div
+                  key={keys}
+                  className="flex items-center justify-between gap-4"
+                >
+                  <span className="text-[var(--muted)]">{desc}</span>
+                  <kbd className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink)]">
+                    {keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <ProductTour />
     </div>
   );
 }
