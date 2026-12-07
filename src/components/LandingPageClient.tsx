@@ -28,6 +28,7 @@ import {
   ContactSupportModal,
   ProPlanContactModal,
 } from "./ContactSupportModal";
+import { ScoreBreakdown } from "./ScoreBreakdown";
 import { ThemeToggleButton } from "./ThemeToggle";
 
 interface LandingStats {
@@ -203,6 +204,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
     text: string;
   } | null>(null);
   const [proContactOpen, setProContactOpen] = React.useState(false);
+  const [samplePreviewOpen, setSamplePreviewOpen] = React.useState(false);
 
   async function handleJoinWaitlist(plan: WaitlistPlanId) {
     setWaitlistToast(null);
@@ -643,12 +645,13 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
                   Get started
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <Link
-                  href="/start?sample=1"
+                <button
+                  type="button"
+                  onClick={() => setSamplePreviewOpen(true)}
                   className="inline-flex items-center gap-2 rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-5 py-3 text-sm font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                 >
                   Try a sample profile
-                </Link>
+                </button>
                 <a
                   href="#how-it-works"
                   onClick={(e) => scrollToSection(e, "how-it-works")}
@@ -1508,6 +1511,106 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
         open={proContactOpen}
         onClose={() => setProContactOpen(false)}
       />
+
+      {samplePreviewOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sample profile preview"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 py-6 backdrop-blur-xs"
+          onClick={() => setSamplePreviewOpen(false)}
+        >
+          <div
+            className="animate-scale-in max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
+              <div>
+                <span className="rounded-full border border-[var(--primary)]/35 bg-[var(--primary)]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--primary)] uppercase">
+                  Sample Profile Preview · No Login Required
+                </span>
+                <h2 className="font-display mt-2 text-xl font-semibold text-[var(--ink)]">
+                  Rohan Verma (Fictional Student)
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
+                  IIT Bombay · Ex-Razorpay · TypeScript, Node.js, PostgreSQL ·
+                  Fintech · Bengaluru
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSamplePreviewOpen(false)}
+                aria-label="Close sample preview"
+                className="rounded-lg p-1 text-[var(--muted)] hover:text-[var(--ink)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--ink)]">
+                      Pratyush Kumar · Co-founder at Sarvam AI
+                    </p>
+                    <p className="text-xs text-[var(--muted)]">
+                      Shared IIT Bombay (+3), Bengaluru (+1)
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[var(--primary)]/15 px-2.5 py-1 font-mono text-xs font-semibold text-[var(--primary)]">
+                    Score 4 / 10
+                  </span>
+                </div>
+                <div className="mt-3">
+                  <ScoreBreakdown
+                    overlaps={[
+                      {
+                        kind: "college",
+                        label: "IIT Bombay",
+                        points: 3,
+                        clause: "studied at IIT Bombay",
+                      },
+                      {
+                        kind: "city",
+                        label: "Bengaluru",
+                        points: 1,
+                        clause: "based in Bengaluru",
+                      },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">
+                <p className="font-mono text-[10px] font-semibold tracking-wider text-[var(--primary)] uppercase">
+                  Sample Fact-Locked Draft (Overlap-led)
+                </p>
+                <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-[var(--ink)]">
+                  {`Subject: IIT Bombay -> Sarvam AI\n\nHi Pratyush,\n\nWe both studied at IIT Bombay, which is how I came across your work at Sarvam AI.\n\nI'm Rohan Verma, from IIT Bombay, previously at Razorpay. My work focuses on TypeScript, Node.js, PostgreSQL.\n\nWould you be open to a 10-minute intro call next week if Sarvam AI is hiring?\n\nBest,\nRohan Verma`}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border)] pt-4">
+              <button
+                type="button"
+                onClick={() => setSamplePreviewOpen(false)}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 text-xs font-medium text-[var(--ink)]"
+              >
+                Close
+              </button>
+              <Link
+                href="/login?next=%2Fstart%3Fsample%3D1"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-[var(--primary-ink)] hover:bg-[var(--primary-hover)]"
+              >
+                Save sample to my account
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft, Database, Globe, ShieldCheck } from "lucide-react";
+import { extractHostname, getCsvDatasetStats } from "@/lib/dataset-stats";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -21,28 +22,21 @@ interface DataSummary {
   lastChecked: string;
 }
 
-function extractHostname(rawUrl: string | null | undefined): string | null {
-  if (!rawUrl) return null;
-  try {
-    const parsed = new URL(rawUrl);
-    return parsed.hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
-}
-
 async function getDataTransparencyStats(): Promise<DataSummary> {
+  const csvFallback = getCsvDatasetStats();
+  const fallbackSummary: DataSummary = {
+    startupCount: csvFallback.startupCount,
+    founderCount: csvFallback.founderCount,
+    verifiedCount: 0,
+    riskyCount: 0,
+    unknownCount: csvFallback.founderCount,
+    sources: csvFallback.sources,
+    lastChecked: csvFallback.lastChecked,
+  };
+
   try {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-      return {
-        startupCount: 0,
-        founderCount: 0,
-        verifiedCount: 0,
-        riskyCount: 0,
-        unknownCount: 0,
-        sources: [],
-        lastChecked: "Unavailable",
-      };
+      return fallbackSummary;
     }
 
     const client = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -56,6 +50,10 @@ async function getDataTransparencyStats(): Promise<DataSummary> {
 
     const startupRows = startups ?? [];
     const founderRows = founders ?? [];
+
+    if (startupRows.length === 0 && founderRows.length === 0) {
+      return fallbackSummary;
+    }
 
     let verifiedCount = 0;
     let riskyCount = 0;
@@ -94,7 +92,7 @@ async function getDataTransparencyStats(): Promise<DataSummary> {
             month: "short",
             year: "numeric",
           })
-        : "Not recorded";
+        : csvFallback.lastChecked;
 
     return {
       startupCount: startupRows.length,
@@ -102,19 +100,14 @@ async function getDataTransparencyStats(): Promise<DataSummary> {
       verifiedCount,
       riskyCount,
       unknownCount,
-      sources: Array.from(sourceSet).sort(),
+      sources:
+        sourceSet.size > 0
+          ? Array.from(sourceSet).sort()
+          : csvFallback.sources,
       lastChecked,
     };
   } catch {
-    return {
-      startupCount: 0,
-      founderCount: 0,
-      verifiedCount: 0,
-      riskyCount: 0,
-      unknownCount: 0,
-      sources: [],
-      lastChecked: "Unavailable",
-    };
+    return fallbackSummary;
   }
 }
 
