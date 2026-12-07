@@ -1,99 +1,124 @@
 # FounderReach India
 
-A deterministic, zero-paid-API cold-emailing web application for job seekers targeting startups in India.
+A deterministic, zero-paid-API cold-emailing web application built for job seekers targeting startups in India.
+
+Upload your CV PDF (parsed privately in your browser), rank Indian startup founders by verified background overlaps, draft concise fact-locked emails, send from your own mailbox, and track every outreach in Kanban or Table view.
+
+**Live App:** [cold-emailing-tool-01.vercel.app](https://cold-emailing-tool-01.vercel.app)
+
+---
 
 ## Features
 
-- **5-Step Guided Workflow** (`/start` → `/people` → `/people/[id]` → `/email/[id]` → `/tracker`) plus `/dashboard` and `/explore`
-- **Client-Side PDF CV Extraction**: Parses PDFs locally in the browser with `pdfjs-dist` so CVs never leave the user's device; displays editable chips with provenance hints (`Found in CV`, `Guessed from keywords`, `Added manually`)
-- **Deterministic Matching (`src/lib/match.ts`)**: Ranks founders by real overlaps (`+3` shared college, `+3` past company, `+2` interest/skill, `+1` city) with alias normalization and honest fallbacks
-- **Fact-Locked Email Composer (`/email/[id]`)**: 3 tone variants under 120 words, "Facts used" panel, auto-saved drafts, Gmail/Outlook web/`mailto:`/Copy actions, and `"Did you send this email?"` tracking
-- **Kanban & Table Outreach Tracker (`/tracker`)**: Drag-and-drop Kanban + Table view, `status_history` timeline, private notes, 5-day follow-up reminders, and CSV export
-- **Multi-User Auth & Strict RLS**: `@supabase/ssr` cookie sessions with PostgreSQL Row-Level Security (`auth.uid() = user_id` on user tables; `authenticated` read-only on `startups` and `founders`)
+- **5-Step Guided Workflow** (`/start` → `/people` → `/people/[id]` → `/email/[id]` → `/tracker`) with a persistent workflow progress bar:
+  1. **Add Background (`/start`)**: Client-side PDF CV extraction via `pdfjs-dist` (your CV file never leaves your device) or manual chip entry for education, past companies, skills, interests, and city—complete with source hints (`Found in CV`, `Guessed from keywords`, `Added manually`).
+  2. **Find the Right People (`/people`)**: Deterministic ranking (`+3` shared college, `+3` shared past company, `+2` skill/sector overlap, `+1` matching city) with alias normalization, search, sector/stage/city filters, minimum score slider, and shortlist toggling.
+  3. **Founder Profile (`/people/[id]`)**: Career timeline, startup story, why it's a good place to work, email verification badge (`verified` / `risky` / `unknown`), and public source links.
+  4. **Fact-Locked Email Composer (`/email/[id]`)**: Three concise (`< 120` words) tone variants built strictly from verified overlaps, a **Facts Used** panel, auto-saved drafts, and one-click **Open in Gmail**, **Open in Outlook**, **Open in mail app (`mailto:`)**, or **Copy**—followed by a `"Did you send this email?"` confirmation prompt.
+  5. **Outreach Tracker (`/tracker`)**: Default drag-and-drop **Kanban board** with optimistic instant updates + **Table view**, private notes, `status_history` timeline, automatic 5-day follow-up reminders, and CSV export.
+- **Dashboard & Directory (`/dashboard`, `/explore`)**: Workspace overview with KPI cards, next suggested action, getting-started checklist, top 3 matches, recent activity timeline, and a searchable startup/founder directory.
+- **Command Palette & Shortcuts**: Press `Cmd/Ctrl + K` to jump to any page or founder; `G` then `D/S/P/T` for navigation; `?` for the shortcut modal.
+- **First-Run Interactive Product Tour**: Spotlight-anchored 7-step tour that runs once on first login and can be replayed anytime via **Take a tour** in the top bar.
+- **Account & Privacy Controls (`/settings`, `/privacy`, `/terms`)**: Edit profile facts, change password, toggle light/dark editorial theme, export all account data as JSON/CSV, or permanently delete your account and data.
+- **Multi-User Auth & Row-Level Security**: `@supabase/ssr` cookie sessions with PostgreSQL RLS (`auth.uid() = user_id` on user tables; `authenticated` read-only on `startups` and `founders`).
 
 ---
 
-## Local Setup
+## Tech Stack
 
-1. **Clone & install dependencies**
-   ```bash
-   git clone https://github.com/pagadalacharankarthik/Cold-Emailing-Tool.git
-   cd Cold-Emailing-Tool
-   npm install
-   ```
-
-2. **Configure Supabase database**
-   - Create a free-tier project on [Supabase](https://supabase.com).
-   - Run `supabase/schema.sql` in the **Supabase SQL Editor**.
-   - Run `supabase/migrations/002_auth.sql` in the **Supabase SQL Editor**.
-
-3. **Configure environment variables**
-   Copy `.env.example` to `.env.local` and fill in your values (never commit `.env.local`):
-   ```bash
-   cp .env.example .env.local
-   ```
-
-4. **Seed Indian startups & founders data**
-   ```bash
-   npm run import
-   ```
-
-5. **Run locally**
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:3000`.
+- **Framework**: Next.js 16 (App Router, Turbopack), React 19, TypeScript
+- **Styling**: Tailwind CSS v4 with light-first editorial tokens (`#FAF7F2`, `#0F7B6C`, `#FF6B4A`) and AA-contrast dark mode
+- **Fonts**: `Fraunces` (display), `Inter` (UI), `JetBrains Mono` (labels/metrics)
+- **Database & Auth**: Supabase (PostgreSQL + Row-Level Security + `@supabase/ssr`)
+- **PDF Parsing**: `pdfjs-dist` (100% browser-side, zero file uploads)
+- **Validation**: `zod`
+- **Hosting**: Vercel
 
 ---
 
-## Environment Variables
+## Step-by-Step Local Setup
+
+### 1. Clone & install dependencies
+
+```bash
+git clone https://github.com/pagadalacharankarthik/Cold-Emailing-Tool.git
+cd Cold-Emailing-Tool
+npm install
+```
+
+### 2. Create and configure Supabase
+
+1. Create a free-tier project at [supabase.com](https://supabase.com).
+2. Open the **Supabase SQL Editor** and run these three files **in order**:
+   1. `supabase/schema.sql` (creates `startups`, `founders`, `profiles`, `outreach`, `status_history`, `shortlist`, `email_send_logs`)
+   2. `supabase/migrations/002_auth.sql` (enables per-user `auth.uid()` RLS policies)
+   3. `supabase/migrations/003_tour.sql` (adds `tour_completed` and `tour_step` columns to `profiles`)
+3. In **Supabase Dashboard → Authentication → URL Configuration**:
+   - **Site URL**: `http://localhost:3000` (for local dev) or your production Vercel URL
+   - **Redirect URLs**:
+     - `http://localhost:3000/**`
+     - `https://<your-domain>.vercel.app/**`
+
+### 3. Configure environment variables
+
+Copy `.env.example` to `.env.local` and fill in your Supabase keys (never commit `.env.local`):
+
+```bash
+cp .env.example .env.local
+```
 
 | Variable | Scope | Description |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Public | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Your Supabase `anon` public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Server / CLI only** | Used only by `scripts/*` and server-side global cap checks; never exposed to browser |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Server / CLI only** | Used by `scripts/import.ts`, `scripts/email_check.ts`, and `DELETE /api/account` (`auth.admin.deleteUser`); never exposed to browser |
 | `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | Public | `true` to show "Continue with Google" on `/login`, `false` to hide |
-| `NEXT_PUBLIC_REQUIRE_EMAIL_CONFIRMATION` | Public | `false` for instant demo signup (match Supabase **Confirm email = OFF**); `true` for inbox confirmation + 60s resend cooldown |
-| `DEMO_EMAIL` / `DEMO_PASSWORD` | **Server only** | Optional demo credentials for the `"Use demo account"` button on `/login` |
-| `MAIL_PROVIDER` | Server | `smtp` (default) or `disabled` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Server | Free SMTP credentials (e.g. Gmail App Password) for test-only sends |
-| `GLOBAL_DAILY_TEST_EMAIL_CAP` | Server | Global daily cap across all users for test sends (default `100`) |
+| `NEXT_PUBLIC_REQUIRE_EMAIL_CONFIRMATION` | Public | `false` for instant signup (match Supabase **Confirm email = OFF**); `true` for inbox confirmation |
+| `NEXT_PUBLIC_SITE_URL` | Public *(optional)* | Canonical site URL for metadata, `sitemap.xml`, and `robots.txt` |
+
+### 4. Seed Indian startups & founders dataset
+
+Seed the curated dataset (`data/startups.csv` — 30 Indian startups, `data/founders.csv` — 66 founders):
+
+```bash
+npm run import
+```
+
+*(Optional)* Run the free DNS MX + SMTP RCPT email-pattern check script:
+
+```bash
+npm run email-check
+```
+
+### 5. Run locally
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## How Test Send & Real Outreach Work
+## Available Scripts
 
-- **Test Send (`POST /api/send-test`)**:
-  - Recipient is **always** the logged-in user's own email read from the server session (`user.email`). Any client-supplied recipient, CC, or BCC is ignored.
-  - Protected by `email_send_log` rate limits (**5 per 24 hours** and **1 per 30 seconds** per user, plus `GLOBAL_DAILY_TEST_EMAIL_CAP`).
-  - Appends `"This is a test email from FounderReach India, sent only to you. No email was sent to the founder."`
-- **Real Outreach**:
-  - Real founders are **never** emailed from the server. Users click **Open in Gmail**, **Open in Outlook web**, **Open in mail app**, or **Copy email** to send from their own mailbox, then confirm `"Did you send this email?"`.
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start Next.js development server |
+| `npm run build` | Production build (`next build`) |
+| `npm run start` | Start production server |
+| `npm run lint` | Run ESLint across the codebase |
+| `npm test` | Run unit tests (`match`, `email-template`, `email-check-helpers`, `outreach-helpers`) |
+| `npm run import` | Import `data/startups.csv` & `data/founders.csv` into Supabase |
+| `npm run email-check` | Run DNS MX / SMTP pattern verification on founder emails |
+| `npm run test-rls` | Verify Row-Level Security isolation across users |
+| `npm run verify-e2e` | Run end-to-end verification script |
 
 ---
 
 ## Deployment on Vercel
 
-1. Push your repository to GitHub and import it on [Vercel](https://vercel.com/new) (Framework: **Next.js**).
-2. Add all required Environment Variables from the table above in **Vercel → Project Settings → Environment Variables**.
-3. Deploy and copy your production URL (`https://<your-domain>.vercel.app`).
-4. In **Supabase Dashboard → Authentication → URL Configuration**:
-   - **Site URL**: `https://<your-domain>.vercel.app`
-   - **Redirect URLs**:
-     - `http://localhost:3000/auth/callback`
-     - `http://localhost:3000/reset-password`
-     - `https://<your-domain>.vercel.app/auth/callback`
-     - `https://<your-domain>.vercel.app/reset-password`
-5. *(Keep-alive)* In GitHub **Settings → Secrets and variables → Actions → Variables**, add `APP_URL = https://<your-domain>.vercel.app` so `.github/workflows/ping.yml` pings `/api/health` daily.
-
----
-
-## Production Email Plan & Limitations
-
-- **Production Email Plan**: For sending at scale in production, use a custom domain with **SPF, DKIM, and DMARC** records configured on a transactional email provider (e.g., Resend/Postmark/SES) or Gmail/Microsoft OAuth so emails send directly from each user's authenticated mailbox.
-- **Current Limitations**:
-  - Shared SMTP sender (`SMTP_USER`) has a strict daily cap (`5/user/day`, `100/day` global) to prevent abuse.
-  - `NEXT_PUBLIC_REQUIRE_EMAIL_CONFIRMATION=false` is recommended for quick demos; enable custom SMTP in Supabase Auth before turning confirmation `true` in production.
-  - `email_status` (`verified`, `risky`, `unknown`) reflects DNS MX + optional port-25 SMTP RCPT probing and is **not** a guarantee of inbox deliverability.
-  - Supabase free-tier projects pause after 7 days of inactivity unless kept warm via `.github/workflows/ping.yml`.
+1. Push your repository to GitHub and import it on [Vercel](https://vercel.com/new) (Framework preset: **Next.js**).
+2. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`, `NEXT_PUBLIC_REQUIRE_EMAIL_CONFIRMATION`, and `NEXT_PUBLIC_SITE_URL` under **Vercel → Project Settings → Environment Variables**.
+3. Deploy and set your Vercel URL as **Site URL** and `<vercel-url>/**` in **Supabase → Authentication → URL Configuration**.
+4. *(Optional keep-alive)* Add `APP_URL = https://<your-domain>.vercel.app` in GitHub **Settings → Secrets and variables → Actions → Variables** so `.github/workflows/ping.yml` pings `/api/health` daily.
