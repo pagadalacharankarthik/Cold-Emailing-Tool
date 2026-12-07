@@ -16,8 +16,9 @@ I built **FounderReach India**, a full-stack cold-outreach web application model
 1. **Add your background (`/start`)**: Browser-side PDF CV parsing (`pdfjs-dist`) + editable background chips with provenance labels (`Found in CV`, `Guessed from keywords`, `Added manually`).
 2. **Find the right people (`/people`)**: Deterministic ranking (`+3` shared college, `+3` past company, `+2` skill/sector overlap, `+1` city) with transparent overlap explanations.
 3. **Read their story (`/people/[id]`)**: Founder career timeline, startup context, why it's a great place to work, email verification status, and source links.
-4. **Write and review (`/email/[id]`)**: Three concise (`< 120` words) tone variants locked strictly to verified overlaps, a **Facts Used** audit panel, auto-saved drafts, and direct handoff to the user's own Gmail, Outlook, or default mail client.
+4. **Write and review (`/email/[id]`)**: Three structurally distinct, concise (`< 120` words) tone variants (**Overlap-led**, **Question-led**, **Project-led**) locked strictly to verified overlaps and optional `founders.public_fact`, a **Facts Used** audit panel with employer confirmation & cross-draft similarity warnings, auto-saved drafts, and direct handoff to the user's own Gmail, Outlook, or default mail client.
 5. **Track outreach (`/tracker`)**: Default drag-and-drop Kanban board + Table view, `status_history` timeline, private notes, 5-day follow-up reminders, and CSV export.
+6. **Free Plan & Waitlist (`004_plans.sql`, `005_pro_plan_and_public_fact.sql`)**: Server-enforced 5-draft limit on the Free plan (`₹0`) with a blurred upgrade preview overlay, private `plan_waitlist` opt-in (`auth.uid() = user_id`), and `profiles.plan` (`free` / `pro`) without any payment gateway or card storage.
 
 ### From Minimal Brief to Product
 I started by mapping the core user loop (Background → Match → Story → Draft → Track), designing the PostgreSQL schema with strict Row-Level Security (`auth.uid() = user_id`), implementing and unit-testing the deterministic matching and fact-locked template engines first, and then building an editorial, accessible Next.js interface with an interactive first-run product tour, command palette (`Cmd/Ctrl + K`), and full data export/deletion controls.
@@ -67,8 +68,9 @@ Every founder is scored transparently against the user's confirmed profile facts
 Each match returns an explicit human-readable `reason` string listing the exact overlaps (e.g., `"Shared IIT Bombay (+3), worked at Razorpay (+3), Fintech (+2)"`). When there are zero overlaps, the score is `0` with an honest fallback rather than invented reasons.
 
 ### Keeping Emails True and Personal (`src/lib/email-template.ts`)
-- **Zero-Hallucination Templates**: Instead of calling an LLM that might invent compliments, three deterministic tone variants (*Overlap-led*, *Direct & concise*, *Product/mission-led*, each **< 120 words**) are constructed solely from the user's saved facts and verified founder overlaps.
-- **Facts-Used Audit Panel**: Beside the editor, the user sees the exact list of facts injected into the draft so nothing hidden or fabricated is ever sent.
+- **Zero-Hallucination Templates**: Instead of calling an LLM that might invent compliments, three structurally distinct tone variants (*Overlap-led*, *Question-led*, *Project-led*, each **< 120 words**, with zero self-praise phrases and Title Case names) are constructed solely from the user's saved facts, verified founder overlaps, and optional `founders.public_fact`.
+- **Facts-Used Audit & Safeguards**: Beside the editor, the user sees the exact list of facts injected into the draft, a confirmation reminder next to any claimed past employer, and a cross-draft similarity warning (`>= 65%` Jaccard bigram overlap) if two drafts for different founders are too similar.
+- **No Duplicate Outreach**: Once a founder is marked as emailed (`status !== 'draft'`), they are automatically filtered out of `/people` matches (and remain accessible via the Kanban **Profile** link).
 - **User-Owned Sending**: Real outreach is never sent from the app server. Drafts open in the user's own Gmail, Outlook, or default mail client (`mailto:`), keeping replies in their real inbox and protecting deliverability.
 
 ---

@@ -54,6 +54,7 @@ npm install
    2. `supabase/migrations/002_auth.sql` (enables per-user `auth.uid()` RLS policies)
    3. `supabase/migrations/003_tour.sql` (adds `tour_completed` and `tour_step` columns to `profiles`)
    4. `supabase/migrations/004_plans.sql` (creates `plan_waitlist` table with per-user RLS policies)
+   5. `supabase/migrations/005_pro_plan_and_public_fact.sql` (adds `profiles.plan`, `founders.public_fact`, and `startups.short_summary`)
 3. In **Supabase Dashboard → Authentication → URL Configuration**:
    - **Site URL**: `http://localhost:3000` (for local dev) or your production Vercel URL
    - **Redirect URLs**:
