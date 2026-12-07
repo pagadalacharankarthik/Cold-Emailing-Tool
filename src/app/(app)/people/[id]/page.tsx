@@ -149,7 +149,7 @@ function FounderProfileContent() {
   }
 
   return (
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="space-y-6">
         <StepProgress currentStep={3} founderId={founder?.id} />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -473,7 +473,7 @@ export default function FounderProfilePage() {
   return (
     <Suspense
       fallback={
-          <div className="mx-auto max-w-4xl space-y-4" aria-busy="true">
+          <div className="space-y-4" aria-busy="true">
             <Skeleton className="h-14 rounded-2xl" />
             <Skeleton className="h-44 rounded-2xl" />
           </div>

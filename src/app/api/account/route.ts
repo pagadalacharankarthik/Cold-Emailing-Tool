@@ -54,20 +54,30 @@ export async function DELETE() {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    // Delete user-owned rows first, then delete the auth user via server-only admin client.
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return NextResponse.json(
+        {
+          error:
+            "Account deletion requires SUPABASE_SERVICE_ROLE_KEY on the server.",
+        },
+        { status: 500 }
+      );
+    }
+
+    const admin = getSupabaseAdminClient();
+
+    // Delete all user-owned rows via admin client so RLS/FKs never block auth user removal.
     await Promise.all([
-      supabase.from("shortlist").delete().eq("user_id", user.id),
-      supabase.from("status_history").delete().eq("user_id", user.id),
-      supabase.from("outreach").delete().eq("user_id", user.id),
-      supabase.from("profiles").delete().eq("user_id", user.id),
+      admin.from("email_send_logs").delete().eq("user_id", user.id),
+      admin.from("shortlist").delete().eq("user_id", user.id),
+      admin.from("status_history").delete().eq("user_id", user.id),
+      admin.from("outreach").delete().eq("user_id", user.id),
+      admin.from("profiles").delete().eq("user_id", user.id),
     ]);
 
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      const admin = getSupabaseAdminClient();
-      const { error: deleteErr } = await admin.auth.admin.deleteUser(user.id);
-      if (deleteErr) {
-        return NextResponse.json({ error: deleteErr.message }, { status: 500 });
-      }
+    const { error: deleteErr } = await admin.auth.admin.deleteUser(user.id);
+    if (deleteErr) {
+      return NextResponse.json({ error: deleteErr.message }, { status: 500 });
     }
 
     await supabase.auth.signOut();
