@@ -72,8 +72,8 @@ export default function ForgotPasswordPage() {
             <div className="mt-5 space-y-4">
               <ToastBanner
                 variant="success"
-                title={`Reset link sent to ${email.trim()}`}
-                description="Check your inbox and follow the link to set a new password."
+                title={`If ${email.trim()} is registered, you will receive a reset link`}
+                description="Check your inbox (and spam folder) and follow the link in the same browser to set a new password."
               />
               <Link
                 href="/login"
