@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  analyzeDraftClaims,
   BANNED_SELF_PRAISE_PHRASES,
   computeDraftSimilarity,
   countWords,
@@ -183,4 +184,21 @@ test("handles zero-overlap and sparse profile gracefully without invented facts"
     );
     assert.match(draft.body, /Priya/);
   }
+});
+
+test("analyzeDraftClaims marks fact-backed sentences green and edited unbacked sentences neutral", () => {
+  const facts = [
+    "Your name: Aarav Sharma",
+    "Startup: Razorpay (Fintech)",
+    "Shared college: IIT Roorkee",
+    "Skills: TypeScript, Node.js",
+  ];
+  const body =
+    "Hi Harshil,\n\nWe both studied at IIT Roorkee, which is how I came across Razorpay.\n\nI'm Aarav Sharma and my work focuses on TypeScript.\n\nI also love hiking in the Himalayas.\n\nBest,\nAarav Sharma";
+  const result = analyzeDraftClaims(body, facts);
+  assert.equal(result.totalCount, 3);
+  assert.equal(result.backedCount, 2);
+  assert.equal(result.items[0].backed, true);
+  assert.equal(result.items[1].backed, true);
+  assert.equal(result.items[2].backed, false);
 });

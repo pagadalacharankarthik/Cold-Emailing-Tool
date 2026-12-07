@@ -643,8 +643,15 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
                   Get started
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
+                <Link
+                  href="/start?sample=1"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-5 py-3 text-sm font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                >
+                  Try a sample profile
+                </Link>
                 <a
                   href="#how-it-works"
+                  onClick={(e) => scrollToSection(e, "how-it-works")}
                   className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-5 py-3 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                 >
                   See how it works
@@ -1419,6 +1426,11 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
                 <li>
                   <Link href="/login" className="transition hover:text-[var(--ink)]">
                     Get started
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/data" className="transition hover:text-[var(--ink)]">
+                    Data transparency
                   </Link>
                 </li>
               </ul>

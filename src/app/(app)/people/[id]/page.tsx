@@ -15,6 +15,7 @@ import {
   Mail,
   Users,
 } from "lucide-react";
+import { ScoreBreakdown } from "@/components/ScoreBreakdown";
 import { StepProgress } from "@/components/StepProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -266,6 +267,7 @@ function FounderProfileContent() {
                     <p className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3.5 py-2.5 text-sm text-[var(--ds-text)]">
                       {match.reason}
                     </p>
+                    <ScoreBreakdown overlaps={match.overlaps} />
                     {match.overlaps.length > 0 ? (
                       <div className="flex flex-wrap gap-2">
                         {match.overlaps.map((o, idx) => (

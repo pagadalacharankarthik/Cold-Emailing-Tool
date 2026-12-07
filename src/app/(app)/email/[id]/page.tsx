@@ -27,6 +27,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToastBanner } from "@/components/ui/toast";
 import {
+  analyzeDraftClaims,
   countWords,
   findSimilarDraftWarning,
   generateEmailVariants,
@@ -240,6 +241,14 @@ function EmailReviewContent() {
     const list: string[] = [];
     if (profile?.name) list.push(`Your name: ${profile.name}`);
     if (profile?.city) list.push(`Your city: ${profile.city}`);
+    if (startup?.name) {
+      list.push(
+        `Startup: ${startup.name}${startup.sector ? `, ${startup.sector}` : ""}`
+      );
+    }
+    if (founder?.public_fact) {
+      list.push(`Founder fact: ${founder.public_fact}`);
+    }
     if (match?.overlaps?.length) {
       for (const o of match.overlaps) {
         list.push(`Shared ${o.kind}: ${o.label}`);
@@ -247,11 +256,22 @@ function EmailReviewContent() {
     } else if (match?.reason) {
       list.push(match.reason);
     }
+    if (profile?.companies?.length) {
+      list.push(`Past companies: ${profile.companies.slice(0, 2).join(", ")}`);
+    }
     if (profile?.skills?.length) {
       list.push(`Skills: ${profile.skills.slice(0, 3).join(", ")}`);
     }
     return list;
-  }, [profile, match]);
+  }, [profile, match, startup, founder]);
+
+  const claimsAnalysis = useMemo(
+    () =>
+      limitReached
+        ? { items: [], backedCount: 0, totalCount: 0 }
+        : analyzeDraftClaims(body, factsUsed),
+    [body, factsUsed, limitReached]
+  );
 
   function handleSelectVariant(variant: EmailDraft) {
     setSelectedVariant(variant.variant);
@@ -674,6 +694,60 @@ function EmailReviewContent() {
                         This draft shares {similarityWarning.maxSimilarity}% of
                         its phrasing with another founder&apos;s draft—personalize
                         a sentence before sending.
+                      </div>
+                    )}
+
+                    {/* Claims Check */}
+                    {claimsAnalysis.totalCount > 0 && (
+                      <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-semibold tracking-wider text-[var(--ds-text-muted)] uppercase">
+                            Claims Check
+                          </span>
+                          <Badge
+                            variant={
+                              claimsAnalysis.backedCount ===
+                              claimsAnalysis.totalCount
+                                ? "success"
+                                : "default"
+                            }
+                          >
+                            {claimsAnalysis.backedCount} /{" "}
+                            {claimsAnalysis.totalCount} backed by facts
+                          </Badge>
+                        </div>
+                        <ul className="mt-2.5 space-y-2">
+                          {claimsAnalysis.items.map((item, idx) => (
+                            <li
+                              key={`${idx}-${item.sentence.slice(0, 20)}`}
+                              className="flex flex-col gap-1 rounded-lg border border-[var(--ds-border)] bg-[var(--card)] px-3 py-2 text-xs"
+                            >
+                              <span className="text-[var(--ds-text)]">
+                                {item.sentence}
+                              </span>
+                              <div className="flex items-center justify-between gap-2">
+                                {item.backed ? (
+                                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[var(--success)]">
+                                    <Check
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    Backed by facts
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-[10px] text-[var(--ds-text-muted)]">
+                                    Not from your facts (optional edit)
+                                  </span>
+                                )}
+                                {item.matchedFact && (
+                                  <span className="truncate font-mono text-[10px] text-[var(--ds-text-subtle)]">
+                                    {item.matchedFact}
+                                  </span>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     )}
 

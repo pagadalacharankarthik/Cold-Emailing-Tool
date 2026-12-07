@@ -302,3 +302,71 @@ export function findSimilarDraftWarning(
     maxSimilarity: Math.round(maxSimilarity * 100),
   };
 }
+
+export interface ClaimCheckItem {
+  sentence: string;
+  backed: boolean;
+  matchedFact: string | null;
+}
+
+export interface ClaimsAnalysis {
+  items: ClaimCheckItem[];
+  backedCount: number;
+  totalCount: number;
+}
+
+export function analyzeDraftClaims(
+  body: string,
+  factsUsed: string[]
+): ClaimsAnalysis {
+  // Strip greeting ("Hi ...,") and trailing sign-off ("Best,\n...") before splitting into sentences
+  const lines = body
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const contentLines = lines.filter((line, idx) => {
+    if (idx === 0 && /^hi\s+/i.test(line)) return false;
+    if (/^(best|thanks|regards),?$/i.test(line)) return false;
+    if (idx === lines.length - 1 && lines.length >= 2 && /^(best|thanks|regards),?$/i.test(lines[idx - 1])) {
+      return false;
+    }
+    return true;
+  });
+
+  const sentences = contentLines
+    .join(" ")
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+
+  // Extract meaningful fact keywords/phrases from the Facts Used list
+  const factMatchers = factsUsed.map((fact) => {
+    const colonIdx = fact.indexOf(":");
+    const rawValue = colonIdx >= 0 ? fact.slice(colonIdx + 1) : fact;
+    const tokens = rawValue
+      .split(/[,/·]+/)
+      .map((t) => t.trim().toLowerCase())
+      .filter((t) => t.length >= 2);
+    return { fact, tokens };
+  });
+
+  const items: ClaimCheckItem[] = sentences.map((sentence) => {
+    const lower = sentence.toLowerCase();
+    for (const entry of factMatchers) {
+      for (const token of entry.tokens) {
+        if (lower.includes(token)) {
+          return { sentence, backed: true, matchedFact: entry.fact };
+        }
+      }
+    }
+    return { sentence, backed: false, matchedFact: null };
+  });
+
+  const backedCount = items.filter((i) => i.backed).length;
+  return {
+    items,
+    backedCount,
+    totalCount: items.length,
+  };
+}

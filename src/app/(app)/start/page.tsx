@@ -21,6 +21,10 @@ import {
   type FactSourceHint,
 } from "@/lib/cv-parser";
 import { extractTextFromPdfFile, ScannedPdfError } from "@/lib/pdf-browser";
+import {
+  SAMPLE_PROFILE_STORAGE_KEY,
+  SAMPLE_STUDENT_PROFILE,
+} from "@/lib/sample-profile";
 
 const EMAIL_STORAGE_KEY = "cold_outreach_user_email";
 const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB limit
@@ -62,6 +66,8 @@ export default function StartPage() {
   const [interestHints, setInterestHints] = useState<
     Record<string, FactSourceHint>
   >({});
+
+  const [isSampleProfile, setIsSampleProfile] = useState(false);
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -119,6 +125,48 @@ export default function StartPage() {
     }
   }, [fetchSavedProfile]);
 
+  const applySampleProfile = useCallback(async () => {
+    setSaveError(null);
+    setSaveSuccess(false);
+    setParseError(null);
+    setName(SAMPLE_STUDENT_PROFILE.name);
+    setCity(SAMPLE_STUDENT_PROFILE.city);
+    setEducation(SAMPLE_STUDENT_PROFILE.education);
+    setCompanies(SAMPLE_STUDENT_PROFILE.companies);
+    setSkills(SAMPLE_STUDENT_PROFILE.skills);
+    setInterests(SAMPLE_STUDENT_PROFILE.interests);
+    setEducationHints({ [SAMPLE_STUDENT_PROFILE.education[0]]: "manual" });
+    setCompanyHints({ [SAMPLE_STUDENT_PROFILE.companies[0]]: "manual" });
+    setIsSampleProfile(true);
+    try {
+      window.localStorage.setItem(SAMPLE_PROFILE_STORAGE_KEY, "1");
+    } catch {
+      // Ignore
+    }
+
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(SAMPLE_STUDENT_PROFILE),
+      });
+      if (res.ok) {
+        setSaveSuccess(true);
+        setParseNotice(
+          "Sample student profile loaded and saved to your account. You can view ranked matches now or replace it with your own details anytime."
+        );
+      } else {
+        const json = (await res.json()) as { error?: string };
+        setSaveError(json.error ?? "Could not save sample profile.");
+      }
+    } catch {
+      setSaveError("Network error while saving sample profile.");
+    } finally {
+      setIsSaving(false);
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -126,6 +174,21 @@ export default function StartPage() {
       .then(({ cachedEmail, profile }) => {
         if (cancelled) return;
         if (cachedEmail) setEmail(cachedEmail);
+
+        try {
+          if (window.localStorage.getItem(SAMPLE_PROFILE_STORAGE_KEY) === "1") {
+            setIsSampleProfile(true);
+          }
+        } catch {
+          // Ignore
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("sample") === "1") {
+          void applySampleProfile();
+          return;
+        }
+
         if (profile) {
           setName(profile.name ?? "");
           setCity(profile.city ?? "");
@@ -150,7 +213,7 @@ export default function StartPage() {
     return () => {
       cancelled = true;
     };
-  }, [fetchSavedProfile]);
+  }, [fetchSavedProfile, applySampleProfile]);
 
   function applyExtractedText(rawText: string, sourceLabel: string) {
     const extracted = extractProfileFromText(rawText);
@@ -179,6 +242,12 @@ export default function StartPage() {
       extracted.interests.length;
 
     setSaveSuccess(false);
+    setIsSampleProfile(false);
+    try {
+      window.localStorage.removeItem(SAMPLE_PROFILE_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
     setParseError(null);
     setParseNotice(
       totalFacts > 0
@@ -255,6 +324,12 @@ export default function StartPage() {
   }
 
   function handleClearForm() {
+    setIsSampleProfile(false);
+    try {
+      window.localStorage.removeItem(SAMPLE_PROFILE_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
     setName("");
     setCity("");
     setEducation([]);
@@ -338,6 +413,31 @@ export default function StartPage() {
           </p>
         </div>
 
+        {isSampleProfile && (
+          <div
+            role="status"
+            className="animate-fade-up flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-4 py-3 text-xs text-[var(--ink)]"
+          >
+            <div>
+              <p className="font-semibold">
+                Sample Profile Active (Fictional Student: Rohan Verma)
+              </p>
+              <p className="mt-0.5 text-[var(--muted)]">
+                Saved only to your account so you can explore ranked matches and
+                drafts. Replace it with your own CV or facts anytime.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleClearForm}
+            >
+              Replace with my details
+            </Button>
+          </div>
+        )}
+
         {/* Upload / Extract Card */}
         <Card data-tour="start-upload" className="animate-fade-up">
           <div
@@ -387,6 +487,14 @@ export default function StartPage() {
                 onClick={() => setShowPasteBox((prev) => !prev)}
               >
                 {showPasteBox ? "Hide Paste Box" : "Paste CV Text Instead"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSaving}
+                onClick={() => void applySampleProfile()}
+              >
+                Try a sample profile
               </Button>
             </div>
           </div>
