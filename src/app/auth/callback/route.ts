@@ -1,3 +1,4 @@
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -11,7 +12,9 @@ function sanitizeNext(raw: string | null): string {
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const source = searchParams.get("source") ?? searchParams.get("type");
+  const tokenHash = searchParams.get("token_hash");
+  const type = searchParams.get("type") as EmailOtpType | null;
+  const source = searchParams.get("source") ?? type;
   const next = sanitizeNext(searchParams.get("next"));
 
   if (code) {
@@ -28,7 +31,23 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.redirect(
       `${origin}/login?error=${encodeURIComponent(
-        "Confirmation link expired or already used. Please sign in or request a new link."
+        "Reset or confirmation link expired, already used, or opened in a different browser. Please request a new link."
+      )}`
+    );
+  }
+
+  if (tokenHash && type) {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type,
+    });
+    if (!error) {
+      return NextResponse.redirect(`${origin}${next}`);
+    }
+    return NextResponse.redirect(
+      `${origin}/login?error=${encodeURIComponent(
+        "Reset or confirmation link expired or already used. Please request a new link."
       )}`
     );
   }
