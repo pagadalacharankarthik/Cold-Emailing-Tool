@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
-import { Check, Eye, EyeOff, Mail } from "lucide-react";
+import { Check, Eye, EyeOff, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ToastBanner } from "@/components/ui/toast";
@@ -72,6 +72,7 @@ function LoginForm() {
   const [showVerifiedDialog, setShowVerifiedDialog] = useState(isEmailVerified);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<
     string | null
@@ -129,6 +130,7 @@ function LoginForm() {
           setErrorMessage(mapAuthError(error.message));
           return;
         }
+        setIsRedirecting(true);
         router.push(nextPath);
         router.refresh();
         return;
@@ -161,6 +163,7 @@ function LoginForm() {
       }
 
       if (data.session) {
+        setIsRedirecting(true);
         router.push(nextPath);
         router.refresh();
         return;
@@ -536,19 +539,34 @@ function LoginForm() {
                   <ToastBanner variant="success" title={infoMessage} />
                 )}
 
+                {isRedirecting && (
+                  <ToastBanner
+                    variant="info"
+                    title="Signed in! Loading your workspace..."
+                  />
+                )}
+
                 <Button
                   type="submit"
                   variant="primary"
                   className="w-full"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isRedirecting}
                 >
-                  {isSubmitting
-                    ? mode === "signin"
-                      ? "Signing in..."
-                      : "Creating account..."
-                    : mode === "signin"
-                    ? "Sign In"
-                    : "Create Account"}
+                  {isRedirecting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Opening workspace...
+                    </>
+                  ) : isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      {mode === "signin" ? "Signing in..." : "Creating account..."}
+                    </>
+                  ) : mode === "signin" ? (
+                    "Sign In"
+                  ) : (
+                    "Create Account"
+                  )}
                 </Button>
 
                 {mode === "signup" && (
