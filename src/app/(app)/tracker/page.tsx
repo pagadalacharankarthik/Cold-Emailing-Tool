@@ -12,7 +12,6 @@ import {
   Table as TableIcon,
   Trash2,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { StepProgress } from "@/components/StepProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -318,11 +317,6 @@ export default function TrackerPage() {
   }
 
   return (
-    <AppShell
-      activeNav="tracker"
-      searchValue={search}
-      onSearchChange={setSearch}
-    >
       <div className="mx-auto max-w-6xl space-y-6">
         <StepProgress currentStep={5} />
 
@@ -811,6 +805,5 @@ export default function TrackerPage() {
           </>
         )}
       </div>
-    </AppShell>
   );
 }

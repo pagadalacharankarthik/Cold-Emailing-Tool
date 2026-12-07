@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Download, KeyRound, Trash2 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { ThemeToggleButton } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -130,7 +129,6 @@ export default function SettingsPage() {
   }
 
   return (
-    <AppShell>
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="animate-fade-up">
           <Badge variant="mono">Account &amp; Preferences</Badge>
@@ -308,6 +306,5 @@ export default function SettingsPage() {
           )}
         </Card>
       </div>
-    </AppShell>
   );
 }

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Compass,
   FileText,
@@ -89,6 +89,18 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
+function getActiveNavFromPathname(
+  pathname: string
+): NavItem["key"] | undefined {
+  if (pathname.startsWith("/dashboard")) return "dashboard";
+  if (pathname.startsWith("/start")) return "start";
+  if (pathname.startsWith("/people")) return "people";
+  if (pathname.startsWith("/email")) return "emails";
+  if (pathname.startsWith("/tracker")) return "tracker";
+  if (pathname.startsWith("/explore")) return "explore";
+  return undefined;
+}
+
 export function AppShell({
   children,
   activeNav,
@@ -98,6 +110,8 @@ export function AppShell({
   showSearch,
 }: AppShellProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const resolvedActiveNav = activeNav ?? getActiveNavFromPathname(pathname);
   const [pinnedOpen, setPinnedOpen] = React.useState(false);
   const [hovered, setHovered] = React.useState(false);
   const collapsed = !(pinnedOpen || hovered);
@@ -331,7 +345,7 @@ export function AppShell({
           <nav className="mt-2 space-y-1">
             {SIDEBAR_ITEMS.map((item) => {
               const Icon = item.icon;
-              const active = activeNav === item.key;
+              const active = resolvedActiveNav === item.key;
               return (
                 <Link
                   key={item.key}
@@ -558,9 +572,11 @@ export function AppShell({
           </div>
         </header>
 
-        {/* Page Content */}
+        {/* Page Content with smooth route transition */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
+          <div key={pathname} className="animate-fade-up">
+            {children}
+          </div>
         </main>
       </div>
 
@@ -571,7 +587,7 @@ export function AppShell({
       >
         {SIDEBAR_ITEMS.map((item) => {
           const Icon = item.icon;
-          const active = activeNav === item.key;
+          const active = resolvedActiveNav === item.key;
           return (
             <Link
               key={item.key}

@@ -18,7 +18,6 @@ import {
   Mail,
   UserCheck,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { StepProgress } from "@/components/StepProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -286,7 +285,6 @@ function EmailReviewContent() {
   )}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   return (
-    <AppShell activeNav="emails" showSearch={false}>
       <div className="mx-auto max-w-6xl space-y-6">
         <StepProgress currentStep={4} founderId={founder?.id} />
 
@@ -592,7 +590,6 @@ function EmailReviewContent() {
           </div>
         )}
       </div>
-    </AppShell>
   );
 }
 
@@ -600,12 +597,10 @@ export default function EmailReviewPage() {
   return (
     <Suspense
       fallback={
-        <AppShell activeNav="emails" showSearch={false}>
           <div className="mx-auto max-w-6xl space-y-4" aria-busy="true">
             <Skeleton className="h-14 rounded-2xl" />
             <Skeleton className="h-80 rounded-2xl" />
           </div>
-        </AppShell>
       }
     >
       <EmailReviewContent />

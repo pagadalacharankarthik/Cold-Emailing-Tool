@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Compass, Users } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -159,11 +158,6 @@ export default function ExplorePage() {
   }, [startups, search, selectedSector, selectedCity]);
 
   return (
-    <AppShell
-      activeNav="explore"
-      searchValue={search}
-      onSearchChange={setSearch}
-    >
       <div className="space-y-6">
         <div className="animate-fade-up flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -339,6 +333,5 @@ export default function ExplorePage() {
           </div>
         )}
       </div>
-    </AppShell>
   );
 }

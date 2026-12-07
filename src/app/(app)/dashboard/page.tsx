@@ -12,7 +12,6 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { StepProgress } from "@/components/StepProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -216,7 +215,6 @@ export default function DashboardPage() {
   const topThree = useMemo(() => matches.slice(0, 3), [matches]);
 
   return (
-    <AppShell activeNav="dashboard">
       <div className="space-y-6">
         <section className="animate-fade-up flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -565,6 +563,5 @@ export default function DashboardPage() {
           </>
         )}
       </div>
-    </AppShell>
   );
 }

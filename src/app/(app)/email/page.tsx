@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Mail } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { StepProgress } from "@/components/StepProgress";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -88,7 +87,6 @@ export default function EmailsIndexPage() {
   }, [fetchDrafts]);
 
   return (
-    <AppShell activeNav="emails" showSearch={false}>
       <div className="space-y-6">
         <StepProgress currentStep={4} />
 
@@ -200,6 +198,5 @@ export default function EmailsIndexPage() {
           </div>
         )}
       </div>
-    </AppShell>
   );
 }

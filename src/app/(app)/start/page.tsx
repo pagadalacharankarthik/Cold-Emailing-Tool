@@ -9,7 +9,6 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from "react";
-import { AppShell } from "@/components/AppShell";
 import { ChipInput } from "@/components/ChipInput";
 import { Stepper } from "@/components/Stepper";
 import { Badge } from "@/components/ui/badge";
@@ -322,7 +321,6 @@ export default function StartPage() {
     interests.length > 0;
 
   return (
-    <AppShell activeNav="start" showSearch={false}>
       <div className="mx-auto max-w-4xl space-y-6">
         <Stepper currentStep={1} />
 
@@ -626,6 +624,5 @@ export default function StartPage() {
           )}
         </Card>
       </div>
-    </AppShell>
   );
 }

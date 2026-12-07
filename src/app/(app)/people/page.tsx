@@ -12,7 +12,6 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { StepProgress } from "@/components/StepProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -255,14 +254,6 @@ export default function PeoplePage() {
   }
 
   return (
-    <AppShell
-      activeNav="people"
-      searchValue={search}
-      onSearchChange={(val) => {
-        setSearch(val);
-        setPage(1);
-      }}
-    >
       <div className="space-y-6">
         <StepProgress currentStep={2} />
 
@@ -665,6 +656,5 @@ export default function PeoplePage() {
           </>
         )}
       </div>
-    </AppShell>
   );
 }

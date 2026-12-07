@@ -15,7 +15,6 @@ import {
   Mail,
   Users,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { StepProgress } from "@/components/StepProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -150,7 +149,6 @@ function FounderProfileContent() {
   }
 
   return (
-    <AppShell activeNav="people" showSearch={false}>
       <div className="mx-auto max-w-4xl space-y-6">
         <StepProgress currentStep={3} founderId={founder?.id} />
 
@@ -468,7 +466,6 @@ function FounderProfileContent() {
           </>
         )}
       </div>
-    </AppShell>
   );
 }
 
@@ -476,12 +473,10 @@ export default function FounderProfilePage() {
   return (
     <Suspense
       fallback={
-        <AppShell activeNav="people" showSearch={false}>
           <div className="mx-auto max-w-4xl space-y-4" aria-busy="true">
             <Skeleton className="h-14 rounded-2xl" />
             <Skeleton className="h-44 rounded-2xl" />
           </div>
-        </AppShell>
       }
     >
       <FounderProfileContent />
