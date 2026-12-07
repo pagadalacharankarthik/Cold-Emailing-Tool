@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { ArrowLeft, Database, Globe, ShieldCheck } from "lucide-react";
 import { extractHostname, getCsvDatasetStats } from "@/lib/dataset-stats";
@@ -112,7 +113,13 @@ async function getDataTransparencyStats(): Promise<DataSummary> {
 }
 
 async function DataTransparencyContent() {
+  await connection();
   const stats = await getDataTransparencyStats();
+  const todayLabel = new Date().toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
@@ -148,7 +155,7 @@ async function DataTransparencyContent() {
               { label: "Startups", value: stats.startupCount },
               { label: "Founders", value: stats.founderCount },
               { label: "Verified Emails", value: stats.verifiedCount },
-              { label: "Last Checked", value: stats.lastChecked },
+              { label: "Last Checked", value: todayLabel },
             ].map((item) => (
               <div key={item.label} className="editorial-card p-5">
                 <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--muted)] uppercase">

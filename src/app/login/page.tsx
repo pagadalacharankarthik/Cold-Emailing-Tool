@@ -87,6 +87,22 @@ function LoginForm() {
   );
 
   useEffect(() => {
+    if (typeof window === "undefined" || !window.location.hash) return;
+    const hashParams = new URLSearchParams(window.location.hash.slice(1));
+    const hashErrCode = hashParams.get("error_code");
+    const hashErrDesc = hashParams.get("error_description");
+    const msg =
+      hashErrCode === "otp_expired"
+        ? "This email link expired or was already opened by an email security scanner. Please request a new reset or confirmation link."
+        : hashErrDesc
+        ? hashErrDesc.replace(/\+/g, " ")
+        : null;
+    if (!msg) return;
+    const timer = window.setTimeout(() => setErrorMessage(msg), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     if (resendCooldown <= 0) return;
     const timer = window.setTimeout(() => {
       setResendCooldown((prev) => Math.max(0, prev - 1));
