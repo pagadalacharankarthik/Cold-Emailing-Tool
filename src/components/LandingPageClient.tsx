@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import {
   ArrowRight,
@@ -18,6 +19,11 @@ import {
   Users,
   X,
 } from "lucide-react";
+import {
+  FREE_DRAFT_LIMIT,
+  PRO_MONTHLY_PRICE_INR,
+  type WaitlistPlanId,
+} from "@/lib/plans";
 import { ContactSupportModal } from "./ContactSupportModal";
 import { ThemeToggleButton } from "./ThemeToggle";
 
@@ -116,6 +122,18 @@ const FAQ_ITEMS = [
     q: "Who can see my data?",
     a: "Only you. Every profile, shortlist, draft, and outreach record is isolated to your signed-in account using PostgreSQL Row-Level Security.",
   },
+  {
+    q: "Is it free to start?",
+    a: `Yes. You can start on the Free plan at ₹0 with CV parsing, ranked matches with reasons, up to ${FREE_DRAFT_LIMIT} email drafts, and the outreach tracker. Paid plans are not live yet.`,
+  },
+  {
+    q: "Can I cancel?",
+    a: "Paid plans are not live yet and no billing or subscriptions are active today. Once Pro launches, you will be able to cancel anytime.",
+  },
+  {
+    q: "Do you store my card?",
+    a: "No. Paid plans are not live yet, there is no checkout, and we do not collect or store any payment card details.",
+  },
 ];
 
 function subscribeReducedMotion(callback: () => void) {
@@ -173,7 +191,52 @@ function CountUpNumber({
 }
 
 export function LandingPageClient({ stats }: { stats: LandingStats }) {
+  const router = useRouter();
   const reducedMotion = useReducedMotion();
+  const [waitlistLoading, setWaitlistLoading] =
+    React.useState<WaitlistPlanId | null>(null);
+  const [waitlistToast, setWaitlistToast] = React.useState<{
+    variant: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  async function handleJoinWaitlist(plan: WaitlistPlanId) {
+    setWaitlistToast(null);
+    setWaitlistLoading(plan);
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
+      if (res.status === 401) {
+        router.push("/login?next=/#pricing");
+        return;
+      }
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setWaitlistToast({
+          variant: "error",
+          text: json.error ?? "Could not join waitlist right now.",
+        });
+        return;
+      }
+      setWaitlistToast({
+        variant: "success",
+        text:
+          plan === "pro"
+            ? "You're on the Pro waitlist! We'll notify you before launch."
+            : "You're on the Startup hiring waitlist! We'll reach out when it opens.",
+      });
+    } catch {
+      setWaitlistToast({
+        variant: "error",
+        text: "Network error while joining waitlist.",
+      });
+    } finally {
+      setWaitlistLoading(null);
+    }
+  }
 
   React.useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
@@ -394,6 +457,9 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
               <a href="#features" className="transition hover:text-[var(--ink)]">
                 Features
               </a>
+              <a href="#pricing" className="transition hover:text-[var(--ink)]">
+                Pricing
+              </a>
               <a href="#faq" className="transition hover:text-[var(--ink)]">
                 FAQ
               </a>
@@ -457,6 +523,13 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
                   className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
                 >
                   Features
+                </a>
+                <a
+                  href="#pricing"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+                >
+                  Pricing
                 </a>
                 <a
                   href="#faq"
@@ -976,6 +1049,198 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* 7.5 PRICING SECTION */}
+        <section
+          id="pricing"
+          className="border-t border-[var(--border)] bg-[var(--surface-subtle)]/40 py-16 sm:py-24"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <span className="font-mono text-xs font-medium tracking-wider text-[var(--primary)] uppercase">
+                Pricing
+              </span>
+              <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+                Simple plans,{" "}
+                <em className="font-normal italic text-[var(--primary)]">
+                  built for focus
+                </em>
+                .
+              </h2>
+              <p className="mt-2 text-sm text-[var(--muted)] sm:text-base">
+                Start free today. Paid plans are not live yet—join a waitlist
+                with zero card details required.
+              </p>
+            </div>
+
+            {waitlistToast && (
+              <div
+                role="status"
+                className={`mt-6 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
+                  waitlistToast.variant === "success"
+                    ? "border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--ink)]"
+                    : "border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger)]"
+                }`}
+              >
+                <span>{waitlistToast.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setWaitlistToast(null)}
+                  className="text-[var(--muted)] hover:text-[var(--ink)]"
+                  aria-label="Dismiss notice"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <div className="mt-10 grid gap-6 lg:grid-cols-3">
+              {/* Free Plan */}
+              <div className="editorial-card flex flex-col justify-between p-6">
+                <div>
+                  <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase">
+                    Free
+                  </span>
+                  <div className="mt-3 flex items-baseline gap-1">
+                    <span className="font-display text-4xl font-semibold text-[var(--ink)]">
+                      ₹0
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--muted)]">
+                    Everything you need to test focused founder outreach.
+                  </p>
+
+                  <ul className="mt-6 space-y-2.5 text-sm text-[var(--ink)]">
+                    {[
+                      "Browser-local CV parsing",
+                      "Ranked matches with reasons",
+                      `${FREE_DRAFT_LIMIT} email drafts`,
+                      "Outreach tracker",
+                    ].map((feat) => (
+                      <li key={feat} className="flex items-center gap-2.5">
+                        <Check
+                          className="h-4 w-4 shrink-0 text-[var(--success)]"
+                          aria-hidden="true"
+                        />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Link
+                  href="/login"
+                  className="mt-8 inline-flex w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--primary)]"
+                >
+                  Get started free
+                </Link>
+              </div>
+
+              {/* Pro Plan (Highlighted) */}
+              <div className="editorial-card relative flex flex-col justify-between border-2 border-[var(--primary)] p-6 shadow-lg">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--primary)] uppercase">
+                      Pro
+                    </span>
+                    <span className="rounded-full bg-[var(--primary)]/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--primary)] uppercase">
+                      Most popular
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-1.5">
+                    <span className="font-display text-4xl font-semibold text-[var(--ink)]">
+                      ₹{PRO_MONTHLY_PRICE_INR}
+                    </span>
+                    <span className="text-xs text-[var(--muted)]">
+                      / month
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--muted)]">
+                    For active job seekers running full outreach campaigns.
+                  </p>
+
+                  <ul className="mt-6 space-y-2.5 text-sm text-[var(--ink)]">
+                    {[
+                      "Unlimited matches and drafts",
+                      "Full score breakdown",
+                      "Custom matching weight controls",
+                      "Automated follow-up reminders",
+                      "CSV export",
+                    ].map((feat) => (
+                      <li key={feat} className="flex items-center gap-2.5">
+                        <Check
+                          className="h-4 w-4 shrink-0 text-[var(--primary)]"
+                          aria-hidden="true"
+                        />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={waitlistLoading === "pro"}
+                  onClick={() => void handleJoinWaitlist("pro")}
+                  className="mt-8 inline-flex w-full items-center justify-center rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-[var(--primary-ink)] shadow-sm transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
+                >
+                  {waitlistLoading === "pro"
+                    ? "Joining..."
+                    : "Join Pro waitlist"}
+                </button>
+              </div>
+
+              {/* Startup Hiring Plan */}
+              <div className="editorial-card flex flex-col justify-between p-6">
+                <div>
+                  <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--accent)] uppercase">
+                    Startup hiring plan
+                  </span>
+                  <div className="mt-3 flex items-baseline gap-1">
+                    <span className="font-display text-3xl font-semibold text-[var(--ink)]">
+                      Coming soon
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--muted)]">
+                    For Indian startup founders looking to connect with
+                    high-fit builders.
+                  </p>
+
+                  <ul className="mt-6 space-y-2.5 text-sm text-[var(--ink)]">
+                    {[
+                      "Founders opt in to receive outreach",
+                      "Receive well-matched candidate notes",
+                      "Verified overlap signals upfront",
+                    ].map((feat) => (
+                      <li key={feat} className="flex items-center gap-2.5">
+                        <Check
+                          className="h-4 w-4 shrink-0 text-[var(--accent)]"
+                          aria-hidden="true"
+                        />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={waitlistLoading === "startup"}
+                  onClick={() => void handleJoinWaitlist("startup")}
+                  className="mt-8 inline-flex w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--accent)] disabled:opacity-60"
+                >
+                  {waitlistLoading === "startup"
+                    ? "Joining..."
+                    : "Join Startup waitlist"}
+                </button>
+              </div>
+            </div>
+
+            <p className="mt-6 text-center text-xs text-[var(--muted)]">
+              Prices are introductory and may change.
+            </p>
           </div>
         </section>
 

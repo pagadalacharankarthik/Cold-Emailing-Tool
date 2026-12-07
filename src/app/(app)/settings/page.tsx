@@ -2,13 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Download, KeyRound, Trash2 } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Check, Download, KeyRound, Sparkles, Trash2 } from "lucide-react";
 import { ThemeToggleButton } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ScoreBar } from "@/components/ui/score-indicator";
 import { ToastBanner } from "@/components/ui/toast";
+import {
+  FREE_DRAFT_LIMIT,
+  PRO_MONTHLY_PRICE_INR,
+  type WaitlistPlanId,
+} from "@/lib/plans";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +32,66 @@ export default function SettingsPage() {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const [draftsUsed, setDraftsUsed] = useState(0);
+  const [draftLimit, setDraftLimit] = useState(FREE_DRAFT_LIMIT);
+  const [waitlistPlans, setWaitlistPlans] = useState<string[]>([]);
+  const [planLoading, setPlanLoading] = useState(true);
+  const [joiningPlan, setJoiningPlan] = useState<WaitlistPlanId | null>(null);
+  const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/waitlist")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            draftsUsed?: number;
+            draftLimit?: number;
+            waitlistPlans?: string[];
+          } | null
+        ) => {
+          if (cancelled || !data) return;
+          if (typeof data.draftsUsed === "number") setDraftsUsed(data.draftsUsed);
+          if (typeof data.draftLimit === "number") setDraftLimit(data.draftLimit);
+          if (Array.isArray(data.waitlistPlans)) {
+            setWaitlistPlans(data.waitlistPlans);
+          }
+        }
+      )
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setPlanLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleJoinWaitlist(plan: WaitlistPlanId) {
+    setJoiningPlan(plan);
+    setWaitlistMsg(null);
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
+      if (res.ok) {
+        setWaitlistPlans((prev) =>
+          prev.includes(plan) ? prev : [...prev, plan]
+        );
+        setWaitlistMsg(
+          plan === "pro"
+            ? "Joined the Pro waitlist."
+            : "Joined the Startup hiring waitlist."
+        );
+      }
+    } finally {
+      setJoiningPlan(null);
+    }
+  }
 
   async function handlePasswordUpdate(e: FormEvent) {
     e.preventDefault();
@@ -143,6 +209,88 @@ export default function SettingsPage() {
             deletion.
           </p>
         </div>
+
+        {/* Plan & Usage Card */}
+        <Card className="animate-fade-up-delay-1 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-[var(--ink)]">Plan</h2>
+            </div>
+            <Badge variant="accent">Current Plan: Free (₹0)</Badge>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[var(--muted)]">Email drafts used</span>
+              <span className="font-mono font-semibold text-[var(--ink)]">
+                {planLoading ? "..." : `${draftsUsed} / ${draftLimit}`}
+              </span>
+            </div>
+            <ScoreBar
+              score={Math.min(draftsUsed, draftLimit)}
+              max={draftLimit}
+              label="Free plan draft quota"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3 text-xs">
+            <div className="space-y-1">
+              <p className="font-medium text-[var(--ink)]">Waitlist Status</p>
+              <p className="text-[var(--muted)]">
+                {waitlistPlans.length > 0
+                  ? `Joined: ${waitlistPlans
+                      .map((p) =>
+                        p === "pro"
+                          ? `Pro (₹${PRO_MONTHLY_PRICE_INR}/mo)`
+                          : "Startup hiring plan"
+                      )
+                      .join(", ")}`
+                  : "Not on any waitlist yet. Paid plans are not live yet."}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {waitlistPlans.includes("pro") ? (
+                <Badge variant="success">
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                  Pro waitlist joined
+                </Badge>
+              ) : (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={joiningPlan === "pro"}
+                  onClick={() => void handleJoinWaitlist("pro")}
+                >
+                  {joiningPlan === "pro" ? "Joining..." : "Join Pro waitlist"}
+                </Button>
+              )}
+
+              {waitlistPlans.includes("startup") ? (
+                <Badge variant="success">
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                  Startup waitlist joined
+                </Badge>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={joiningPlan === "startup"}
+                  onClick={() => void handleJoinWaitlist("startup")}
+                >
+                  {joiningPlan === "startup"
+                    ? "Joining..."
+                    : "Join Startup waitlist"}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {waitlistMsg && <ToastBanner variant="success" title={waitlistMsg} />}
+        </Card>
 
         {/* Profile & Theme */}
         <Card className="animate-fade-up-delay-1 flex flex-wrap items-center justify-between gap-4">

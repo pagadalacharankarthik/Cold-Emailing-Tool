@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canCreateOutreachDraft, FREE_DRAFT_LIMIT } from "@/lib/plans";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   outreachPatchSchema,
@@ -133,6 +134,33 @@ export async function POST(request: NextRequest) {
       .eq("user_id", user.id)
       .eq("founder_id", founderId)
       .maybeSingle();
+
+    if (!existing) {
+      const { count, error: countError } = await supabase
+        .from("outreach")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id);
+
+      if (countError) {
+        return NextResponse.json(
+          { error: countError.message },
+          { status: 500 }
+        );
+      }
+
+      const used = count ?? 0;
+      if (!canCreateOutreachDraft(used, false, FREE_DRAFT_LIMIT)) {
+        return NextResponse.json(
+          {
+            error: `Free plan limit reached (${FREE_DRAFT_LIMIT} email drafts). Join the Pro waitlist to unlock unlimited drafts.`,
+            code: "FREE_PLAN_LIMIT_REACHED",
+            limit: FREE_DRAFT_LIMIT,
+            used,
+          },
+          { status: 403 }
+        );
+      }
+    }
 
     const upsertRow: Record<string, unknown> = {
       user_id: user.id,

@@ -81,6 +81,9 @@ function EmailReviewContent() {
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [limitReached, setLimitReached] = useState(false);
+  const [joiningWaitlist, setJoiningWaitlist] = useState(false);
+  const [waitlistJoined, setWaitlistJoined] = useState(false);
 
   const readyForAutoSaveRef = useRef(false);
 
@@ -179,6 +182,15 @@ function EmailReviewContent() {
           if (json.outreach) setSavedOutreach(json.outreach);
           setAutoSaveState("saved");
         } else {
+          if (res.status === 403) {
+            const errJson = (await res.json()) as {
+              error?: string;
+              code?: string;
+            };
+            if (errJson.code === "FREE_PLAN_LIMIT_REACHED") {
+              setLimitReached(true);
+            }
+          }
           setAutoSaveState("idle");
         }
       } catch {
@@ -258,8 +270,12 @@ function EmailReviewContent() {
       const json = (await res.json()) as {
         outreach?: OutreachRecord;
         error?: string;
+        code?: string;
       };
       if (!res.ok) {
+        if (res.status === 403 || json.code === "FREE_PLAN_LIMIT_REACHED") {
+          setLimitReached(true);
+        }
         setActionError(json.error ?? "Failed to update outreach status.");
         return;
       }
@@ -269,6 +285,31 @@ function EmailReviewContent() {
       setActionError("Network error while updating status.");
     } finally {
       setIsUpdatingStatus(false);
+    }
+  }
+
+  async function handleJoinProWaitlist() {
+    setJoiningWaitlist(true);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: "pro" }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setActionError(json.error ?? "Could not join Pro waitlist.");
+        return;
+      }
+      setWaitlistJoined(true);
+      setActionSuccess(
+        "You're on the Pro waitlist! We'll notify you when unlimited drafts launch."
+      );
+    } catch {
+      setActionError("Network error while joining Pro waitlist.");
+    } finally {
+      setJoiningWaitlist(false);
     }
   }
 
@@ -563,6 +604,36 @@ function EmailReviewContent() {
                             Not yet
                           </Button>
                         </div>
+                      </div>
+                    )}
+
+                    {limitReached && (
+                      <div
+                        role="alert"
+                        className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--warning)]/45 bg-[var(--warning)]/10 px-4 py-3 text-xs text-[var(--ink)]"
+                      >
+                        <div>
+                          <p className="font-semibold">
+                            Free plan limit reached (5 of 5 email drafts used)
+                          </p>
+                          <p className="mt-0.5 text-[var(--muted)]">
+                            You can still edit your 5 existing drafts, or join
+                            the Pro waitlist for unlimited drafts.
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          disabled={joiningWaitlist || waitlistJoined}
+                          onClick={() => void handleJoinProWaitlist()}
+                        >
+                          {waitlistJoined
+                            ? "Joined Pro waitlist"
+                            : joiningWaitlist
+                            ? "Joining..."
+                            : "Join Pro waitlist"}
+                        </Button>
                       </div>
                     )}
 

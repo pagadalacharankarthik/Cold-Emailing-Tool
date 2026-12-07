@@ -68,6 +68,7 @@ export async function DELETE() {
 
     // Delete all user-owned rows via admin client so RLS/FKs never block auth user removal.
     await Promise.all([
+      admin.from("plan_waitlist").delete().eq("user_id", user.id),
       admin.from("email_send_logs").delete().eq("user_id", user.id),
       admin.from("shortlist").delete().eq("user_id", user.id),
       admin.from("status_history").delete().eq("user_id", user.id),

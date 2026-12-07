@@ -53,6 +53,7 @@ npm install
    1. `supabase/schema.sql` (creates `startups`, `founders`, `profiles`, `outreach`, `status_history`, `shortlist`, `email_send_logs`)
    2. `supabase/migrations/002_auth.sql` (enables per-user `auth.uid()` RLS policies)
    3. `supabase/migrations/003_tour.sql` (adds `tour_completed` and `tour_step` columns to `profiles`)
+   4. `supabase/migrations/004_plans.sql` (creates `plan_waitlist` table with per-user RLS policies)
 3. In **Supabase Dashboard → Authentication → URL Configuration**:
    - **Site URL**: `http://localhost:3000` (for local dev) or your production Vercel URL
    - **Redirect URLs**:
@@ -122,6 +123,18 @@ Open [http://localhost:3000](http://localhost:3000).
 2. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`, `NEXT_PUBLIC_REQUIRE_EMAIL_CONFIRMATION`, and `NEXT_PUBLIC_SITE_URL` under **Vercel → Project Settings → Environment Variables**.
 3. Deploy and set your Vercel URL as **Site URL** and `<vercel-url>/**` in **Supabase → Authentication → URL Configuration**.
 4. *(Optional keep-alive)* Add `APP_URL = https://<your-domain>.vercel.app` in GitHub **Settings → Secrets and variables → Actions → Variables** so `.github/workflows/ping.yml` pings `/api/health` daily.
+
+---
+
+## Pricing & Real Limits
+
+No payment provider, checkout, or card storage is active. Paid plans are not live yet.
+
+| Plan | Price | Real Limits & Features |
+| --- | --- | --- |
+| **Free** | `₹0` | Browser-local CV parsing, ranked matches with reasons, **up to 5 email drafts per user** (enforced on the server via `POST /api/outreach`), and the Kanban/Table tracker |
+| **Pro** *(Waitlist)* | `₹299 / month` *(introductory)* | Unlimited matches & drafts, score breakdown, weight controls, follow-up reminders, and CSV export (`plan_waitlist` opt-in only) |
+| **Startup hiring plan** | `Coming soon` | Founders opt in and receive well-matched outreach (`plan_waitlist` opt-in only) |
 
 ---
 

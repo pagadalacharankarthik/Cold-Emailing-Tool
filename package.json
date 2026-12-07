@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/match.test.ts src/lib/email-template.test.ts src/lib/email-check-helpers.test.ts src/lib/outreach-helpers.test.ts",
+    "test": "tsx --test src/lib/match.test.ts src/lib/email-template.test.ts src/lib/email-check-helpers.test.ts src/lib/outreach-helpers.test.ts src/lib/plans.test.ts",
     "import": "tsx scripts/import.ts",
     "email-check": "tsx scripts/email_check.ts",
     "test-rls": "tsx scripts/test_rls.ts",
