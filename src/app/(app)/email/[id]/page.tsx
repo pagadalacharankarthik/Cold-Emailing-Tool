@@ -133,12 +133,7 @@ function EmailReviewContent() {
           setLimitReached(true);
         }
 
-        if (isFreePlanLimit) {
-          setSubject("Upgrade to Pro to unlock this draft");
-          setBody(
-            "Free plan limit reached (5 of 5 email drafts used). Upgrade to Pro or join the Pro waitlist to unlock unlimited founder drafts."
-          );
-        } else if (isFollowUpMode && loadedFounder && loadedStartup) {
+        if (isFollowUpMode && loadedFounder && loadedStartup) {
           const firstName =
             loadedFounder.name.trim().split(/\s+/)[0] || "there";
           const baseSubject = loadedOutreach?.subject
@@ -530,9 +525,9 @@ function EmailReviewContent() {
                 {limitReached && (
                   <div
                     role="alert"
-                    className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[var(--card)]/75 p-6 text-center backdrop-blur-md"
+                    className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[var(--card)]/35 p-6 text-center backdrop-blur-[2px]"
                   >
-                    <div className="max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-xl">
+                    <div className="max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)]/95 p-6 shadow-2xl backdrop-blur-md">
                       <Badge variant="warning">Free Plan Limit Reached</Badge>
                       <h2 className="font-display mt-3 text-xl font-semibold text-[var(--ink)]">
                         5 of 5 email drafts used
@@ -579,7 +574,7 @@ function EmailReviewContent() {
 
                 <div
                   className={cn(
-                    limitReached && "pointer-events-none select-none blur-sm opacity-35"
+                    limitReached && "pointer-events-none select-none blur-[5px] opacity-65"
                   )}
                 >
                 <div className="flex flex-wrap items-center justify-between gap-2">
