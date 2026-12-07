@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { scoreFounderAgainstProfile } from "@/lib/match";
+import { FREE_DRAFT_LIMIT } from "@/lib/plans";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Founder, Startup, UserProfile } from "@/lib/types";
 import { uuidSchema } from "@/lib/validation";
@@ -91,6 +92,7 @@ export async function GET(
     const [
       { data: profileData, error: profileError },
       { data: outreachData, error: outreachError },
+      { count: draftsUsed },
     ] = await Promise.all([
       supabase
         .from("profiles")
@@ -103,6 +105,10 @@ export async function GET(
         .eq("user_id", user.id)
         .eq("founder_id", founderId)
         .maybeSingle(),
+      supabase
+        .from("outreach")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id),
     ]);
 
     if (profileError) {
@@ -123,6 +129,8 @@ export async function GET(
       profile,
       match,
       outreach: outreachData ?? null,
+      draftsUsed: draftsUsed ?? 0,
+      draftLimit: FREE_DRAFT_LIMIT,
     });
   } catch (err) {
     return NextResponse.json(

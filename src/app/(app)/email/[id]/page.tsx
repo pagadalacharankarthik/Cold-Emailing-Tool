@@ -42,6 +42,8 @@ interface FounderEmailResponse {
   profile?: UserProfile | null;
   match?: FounderMatch | null;
   outreach?: OutreachRecord | null;
+  draftsUsed?: number;
+  draftLimit?: number;
   error?: string;
 }
 
@@ -117,6 +119,12 @@ function EmailReviewContent() {
         setProfile(loadedProfile);
         setMatch(loadedMatch);
         setSavedOutreach(loadedOutreach);
+
+        const used = json.draftsUsed ?? 0;
+        const limit = json.draftLimit ?? 5;
+        if (!loadedOutreach && used >= limit) {
+          setLimitReached(true);
+        }
 
         if (isFollowUpMode && loadedFounder && loadedStartup) {
           const firstName =
@@ -239,8 +247,50 @@ function EmailReviewContent() {
     setActionSuccess(null);
   }
 
+  async function ensureDraftQuotaClaimed(): Promise<boolean> {
+    if (limitReached) return false;
+    if (savedOutreach) return true;
+    if (!founder || !subject.trim() || !body.trim()) return true;
+
+    try {
+      const res = await fetch("/api/outreach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          founder_id: founder.id,
+          subject: subject.trim(),
+          body: body.trim(),
+          status: "draft",
+        }),
+      });
+      const json = (await res.json()) as {
+        outreach?: OutreachRecord;
+        error?: string;
+        code?: string;
+      };
+      if (!res.ok) {
+        if (res.status === 403 || json.code === "FREE_PLAN_LIMIT_REACHED") {
+          setLimitReached(true);
+          setActionError(
+            json.error ?? "Free plan limit reached (5 of 5 email drafts used)."
+          );
+          return false;
+        }
+        return true;
+      }
+      if (json.outreach) {
+        setSavedOutreach(json.outreach);
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
   async function handleCopy() {
     setActionError(null);
+    const allowed = await ensureDraftQuotaClaimed();
+    if (!allowed) return;
     try {
       await navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
       setCopied(true);
@@ -249,6 +299,14 @@ function EmailReviewContent() {
     } catch {
       setActionError("Could not access clipboard. Select and copy manually.");
     }
+  }
+
+  function handleOpenMailClient() {
+    void ensureDraftQuotaClaimed().then((allowed) => {
+      if (allowed) {
+        setAskDidSend(true);
+      }
+    });
   }
 
   async function handleConfirmSent(didSend: boolean) {
@@ -497,9 +555,10 @@ function EmailReviewContent() {
                       id="email-subject"
                       type="text"
                       maxLength={150}
+                      readOnly={limitReached}
                       value={subject}
                       onChange={(event) => setSubject(event.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3.5 py-2.5 text-sm text-[var(--ds-text)] focus:border-[var(--ds-border-glow)] focus:ring-2 focus:ring-[var(--ds-ring)] focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3.5 py-2.5 text-sm text-[var(--ds-text)] focus:border-[var(--ds-border-glow)] focus:ring-2 focus:ring-[var(--ds-ring)] focus:outline-none read-only:opacity-60"
                     />
                   </div>
 
@@ -522,67 +581,69 @@ function EmailReviewContent() {
                       id="email-body"
                       rows={8}
                       maxLength={2000}
+                      readOnly={limitReached}
                       value={body}
                       onChange={(event) => setBody(event.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3.5 text-sm leading-relaxed text-[var(--ds-text)] focus:border-[var(--ds-border-glow)] focus:ring-2 focus:ring-[var(--ds-ring)] focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3.5 text-sm leading-relaxed text-[var(--ds-text)] focus:border-[var(--ds-border-glow)] focus:ring-2 focus:ring-[var(--ds-ring)] focus:outline-none read-only:opacity-60"
                     />
                   </div>
 
                   {/* Real Outreach Buttons (User's Own Mail) */}
-                  <div className="space-y-2.5 border-t border-[var(--ds-border)] pt-4">
-                    <p className="font-mono text-[10px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
-                      Send from your own email
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <a
-                        href={gmailHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() => setAskDidSend(true)}
-                        className={cn(
-                          buttonVariants({ variant: "primary", size: "sm" })
-                        )}
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        Open in Gmail
-                      </a>
+                  {!limitReached && (
+                    <div className="space-y-2.5 border-t border-[var(--ds-border)] pt-4">
+                      <p className="font-mono text-[10px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
+                        Send from your own email
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <a
+                          href={gmailHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={handleOpenMailClient}
+                          className={cn(
+                            buttonVariants({ variant: "primary", size: "sm" })
+                          )}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          Open in Gmail
+                        </a>
 
-                      <a
-                        href={outlookHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() => setAskDidSend(true)}
-                        className={cn(
-                          buttonVariants({ variant: "secondary", size: "sm" })
-                        )}
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        Open in Outlook web
-                      </a>
+                        <a
+                          href={outlookHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={handleOpenMailClient}
+                          className={cn(
+                            buttonVariants({ variant: "secondary", size: "sm" })
+                          )}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          Open in Outlook web
+                        </a>
 
-                      <a
-                        href={mailtoHref}
-                        onClick={() => setAskDidSend(true)}
-                        className={cn(
-                          buttonVariants({ variant: "secondary", size: "sm" })
-                        )}
-                      >
-                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                        Open in mail app
-                      </a>
+                        <a
+                          href={mailtoHref}
+                          onClick={handleOpenMailClient}
+                          className={cn(
+                            buttonVariants({ variant: "secondary", size: "sm" })
+                          )}
+                        >
+                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                          Open in mail app
+                        </a>
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void handleCopy()}
-                      >
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        {copied ? "Copied!" : "Copy email"}
-                      </Button>
-                    </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleCopy()}
+                        >
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          {copied ? "Copied!" : "Copy email"}
+                        </Button>
+                      </div>
 
-                    {askDidSend && (
+                      {askDidSend && (
                       <div className="animate-scale-in flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--primary)]/35 bg-[var(--primary)]/10 px-4 py-3 text-xs text-[var(--ds-text)]">
                         <span className="font-medium">
                           Did you send this email?
@@ -608,6 +669,8 @@ function EmailReviewContent() {
                         </div>
                       </div>
                     )}
+                    </div>
+                  )}
 
                     {limitReached && (
                       <div
@@ -666,7 +729,6 @@ function EmailReviewContent() {
                         onClose={() => setActionSuccess(null)}
                       />
                     )}
-                  </div>
                 </div>
               </Card>
             </div>
