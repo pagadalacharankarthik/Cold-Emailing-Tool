@@ -175,6 +175,12 @@ function CountUpNumber({
 export function LandingPageClient({ stats }: { stats: LandingStats }) {
   const reducedMotion = useReducedMotion();
 
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
+      window.location.replace(`/reset-password${window.location.hash}`);
+    }
+  }, []);
+
   // 1. Mobile nav drawer with focus trap
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const mobileDrawerRef = React.useRef<HTMLDivElement>(null);

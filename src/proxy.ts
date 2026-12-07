@@ -66,6 +66,18 @@ export async function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
 
+  if (pathname === "/" && request.nextUrl.searchParams.has("code")) {
+    const callbackUrl = request.nextUrl.clone();
+    callbackUrl.pathname = "/auth/callback";
+    if (
+      !callbackUrl.searchParams.has("next") &&
+      callbackUrl.searchParams.get("type") === "recovery"
+    ) {
+      callbackUrl.searchParams.set("next", "/reset-password");
+    }
+    return NextResponse.redirect(callbackUrl);
+  }
+
   if (!user && isProtectedPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
