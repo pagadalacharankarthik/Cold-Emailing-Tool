@@ -29,6 +29,13 @@ export async function GET(request: NextRequest) {
       }
       return NextResponse.redirect(`${origin}${next}`);
     }
+    if (next === "/reset-password") {
+      return NextResponse.redirect(
+        `${origin}/reset-password?error=${encodeURIComponent(
+          "Reset link expired, already used, or opened in a different browser. Please request a new reset link."
+        )}`
+      );
+    }
     return NextResponse.redirect(
       `${origin}/login?error=${encodeURIComponent(
         "Reset or confirmation link expired, already used, or opened in a different browser. Please request a new link."

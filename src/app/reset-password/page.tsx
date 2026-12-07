@@ -28,9 +28,14 @@ export default function ResetPasswordPage() {
       try {
         const supabase = createSupabaseBrowserClient();
         const params = new URLSearchParams(window.location.search);
+        const urlErr = params.get("error");
         const code = params.get("code");
         const tokenHash = params.get("token_hash");
         const type = params.get("type") as EmailOtpType | null;
+
+        if (urlErr && !cancelled) {
+          setErrorMessage(urlErr);
+        }
 
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -203,7 +208,15 @@ export default function ResetPasswordPage() {
               </div>
 
               {errorMessage && (
-                <ToastBanner variant="error" title={errorMessage} />
+                <div className="space-y-2">
+                  <ToastBanner variant="error" title={errorMessage} />
+                  <Link
+                    href="/forgot-password"
+                    className="inline-block text-xs font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    Request a new reset link →
+                  </Link>
+                </div>
               )}
 
               <Button
