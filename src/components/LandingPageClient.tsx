@@ -417,6 +417,18 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
     setCtaOffset({ x: dx, y: dy });
   }
 
+  function scrollToSection(e: React.MouseEvent<HTMLAnchorElement>, id: string) {
+    e.preventDefault();
+    setMobileMenuOpen(false);
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+    window.history.replaceState(null, "", `#${id}`);
+  }
+
   const ringRadius = 24;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - heroScore / 10);
@@ -451,16 +463,32 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
               aria-label="Primary"
               className="hidden items-center gap-6 text-sm font-medium text-[var(--muted)] md:flex"
             >
-              <a href="#how-it-works" className="transition hover:text-[var(--ink)]">
+              <a
+                href="#how-it-works"
+                onClick={(e) => scrollToSection(e, "how-it-works")}
+                className="transition hover:text-[var(--ink)]"
+              >
                 How it works
               </a>
-              <a href="#features" className="transition hover:text-[var(--ink)]">
+              <a
+                href="#features"
+                onClick={(e) => scrollToSection(e, "features")}
+                className="transition hover:text-[var(--ink)]"
+              >
                 Features
               </a>
-              <a href="#pricing" className="transition hover:text-[var(--ink)]">
+              <a
+                href="#pricing"
+                onClick={(e) => scrollToSection(e, "pricing")}
+                className="transition hover:text-[var(--ink)]"
+              >
                 Pricing
               </a>
-              <a href="#faq" className="transition hover:text-[var(--ink)]">
+              <a
+                href="#faq"
+                onClick={(e) => scrollToSection(e, "faq")}
+                className="transition hover:text-[var(--ink)]"
+              >
                 FAQ
               </a>
             </nav>
@@ -512,28 +540,28 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
               <nav className="flex flex-col gap-1 text-sm font-medium">
                 <a
                   href="#how-it-works"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={(e) => scrollToSection(e, "how-it-works")}
                   className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
                 >
                   How it works
                 </a>
                 <a
                   href="#features"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={(e) => scrollToSection(e, "features")}
                   className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
                 >
                   Features
                 </a>
                 <a
                   href="#pricing"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={(e) => scrollToSection(e, "pricing")}
                   className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
                 >
                   Pricing
                 </a>
                 <a
                   href="#faq"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={(e) => scrollToSection(e, "faq")}
                   className="rounded-xl px-3 py-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
                 >
                   FAQ
@@ -778,7 +806,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
         <section
           id="how-it-works"
           ref={howRef}
-          className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24"
+          className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24"
         >
           <div className="max-w-2xl">
             <span className="font-mono text-xs font-medium tracking-wider text-[var(--primary)] uppercase">
@@ -994,7 +1022,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
         </section>
 
         {/* 7. FEATURE GRID (NO MENTION OF TEST EMAIL FEATURE) */}
-        <section id="features" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+        <section id="features" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
           <div className="max-w-2xl">
             <span className="font-mono text-xs font-medium tracking-wider text-[var(--primary)] uppercase">
               Features
@@ -1055,7 +1083,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
         {/* 7.5 PRICING SECTION */}
         <section
           id="pricing"
-          className="border-t border-[var(--border)] bg-[var(--surface-subtle)]/40 py-16 sm:py-24"
+          className="scroll-mt-24 border-t border-[var(--border)] bg-[var(--surface-subtle)]/40 py-16 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
@@ -1247,7 +1275,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
         {/* 8. FAQ ACCORDION */}
         <section
           id="faq"
-          className="border-t border-[var(--border)] bg-[var(--card)]/50 py-16 sm:py-24"
+          className="scroll-mt-24 border-t border-[var(--border)] bg-[var(--card)]/50 py-16 sm:py-24"
         >
           <div className="mx-auto max-w-3xl px-4 sm:px-6">
             <span className="font-mono text-xs font-medium tracking-wider text-[var(--primary)] uppercase">
