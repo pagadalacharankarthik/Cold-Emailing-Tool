@@ -339,15 +339,28 @@ export function AppShell({
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                    "group flex items-center rounded-xl py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                    collapsed
+                      ? "mx-auto h-10 w-10 justify-center px-0"
+                      : "justify-between px-3",
                     active
-                      ? "border border-[var(--primary)]/35 bg-[var(--primary)]/10 text-[var(--primary)]"
-                      : "border border-transparent text-[var(--muted)] hover:border-[var(--border)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
-                    collapsed && "justify-center px-2"
+                      ? "border border-[var(--primary)]/45 bg-[var(--primary)]/15 text-[var(--primary)] shadow-xs"
+                      : "border border-transparent text-[var(--muted)] hover:border-[var(--border)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
                   )}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      "flex items-center",
+                      collapsed ? "justify-center gap-0" : "gap-2.5"
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0 transition-transform duration-200",
+                        active ? "scale-105 text-[var(--primary)]" : "group-hover:scale-105"
+                      )}
+                      aria-hidden="true"
+                    />
                     <span
                       className={cn(
                         "overflow-hidden whitespace-nowrap transition-all duration-200",
@@ -360,8 +373,11 @@ export function AppShell({
                   {item.badge && (
                     <span
                       className={cn(
-                        "overflow-hidden font-mono text-[10px] text-[var(--muted)] transition-all duration-200",
-                        collapsed ? "w-0 opacity-0" : "w-auto opacity-100"
+                        "overflow-hidden rounded-md px-1.5 py-0.5 font-mono text-[10px] transition-all duration-200",
+                        active
+                          ? "bg-[var(--primary)]/15 text-[var(--primary)]"
+                          : "text-[var(--muted)]",
+                        collapsed ? "hidden w-0 opacity-0" : "opacity-100"
                       )}
                     >
                       {item.badge}
@@ -522,6 +538,16 @@ export function AppShell({
               )}
             </div>
 
+            <button
+              type="button"
+              onClick={handleReplayTour}
+              aria-label="Take a tour"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            >
+              <PlayCircle className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+              <span className="hidden sm:inline">Take a tour</span>
+            </button>
+
             <Link
               href="/settings"
               aria-label="Settings"
@@ -650,6 +676,16 @@ export function AppShell({
                 </>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={handleReplayTour}
+              aria-label="Take a tour"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            >
+              <PlayCircle className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+              <span className="hidden sm:inline">Take a tour</span>
+            </button>
           </div>
         </div>
       )}

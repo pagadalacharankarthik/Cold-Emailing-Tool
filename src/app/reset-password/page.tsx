@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,8 +18,49 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isVerifyingToken, setIsVerifyingToken] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [updated, setUpdated] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function verifyIncomingToken() {
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get("code");
+        const tokenHash = params.get("token_hash");
+        const type = params.get("type") as EmailOtpType | null;
+
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (!cancelled && error) {
+            setErrorMessage(
+              "Reset link expired or already used. Please request a new reset link."
+            );
+          }
+        } else if (tokenHash && type) {
+          const { error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type,
+          });
+          if (!cancelled && error) {
+            setErrorMessage(
+              "Reset link expired or already used. Please request a new reset link."
+            );
+          }
+        }
+      } catch {
+        // Ignore and allow form render if session already established
+      } finally {
+        if (!cancelled) setIsVerifyingToken(false);
+      }
+    }
+    void verifyIncomingToken();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -168,9 +210,13 @@ export default function ResetPasswordPage() {
                 type="submit"
                 variant="primary"
                 className="w-full"
-                disabled={isUpdating}
+                disabled={isUpdating || isVerifyingToken}
               >
-                {isUpdating ? "Updating..." : "Update Password"}
+                {isVerifyingToken
+                  ? "Verifying reset link..."
+                  : isUpdating
+                  ? "Updating..."
+                  : "Update Password"}
               </Button>
             </form>
           )}

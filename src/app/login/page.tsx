@@ -66,7 +66,9 @@ function LoginForm() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showVerifiedDialog, setShowVerifiedDialog] = useState(isEmailVerified);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -103,6 +105,10 @@ function LoginForm() {
     }
     if (mode === "signup" && password.length < 8) {
       setErrorMessage("Password must be at least 8 characters long.");
+      return;
+    }
+    if (mode === "signup" && password !== confirmPassword) {
+      setErrorMessage("Passwords do not match.");
       return;
     }
     if (!password) {
@@ -480,6 +486,49 @@ function LoginForm() {
                   </div>
                 </div>
 
+                {mode === "signup" && (
+                  <div>
+                    <label
+                      htmlFor="auth-confirm-password"
+                      className="block font-mono text-[11px] font-medium tracking-wider text-[var(--ds-text-muted)] uppercase"
+                    >
+                      Confirm Password
+                    </label>
+                    <div className="relative mt-1.5">
+                      <input
+                        id="auth-confirm-password"
+                        type={showConfirmPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        required
+                        value={confirmPassword}
+                        onChange={(event) =>
+                          setConfirmPassword(event.target.value)
+                        }
+                        placeholder="Re-enter your password"
+                        className="w-full rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] py-2.5 pr-10 pl-3.5 text-sm text-[var(--ds-text)] placeholder:text-[var(--ds-text-subtle)] focus:border-[var(--ds-border-glow)] focus:ring-2 focus:ring-[var(--ds-ring)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowConfirmPassword((prev) => !prev)
+                        }
+                        aria-label={
+                          showConfirmPassword
+                            ? "Hide confirm password"
+                            : "Show confirm password"
+                        }
+                        className="absolute inset-y-0 right-0 flex items-center px-3 text-[var(--ds-text-subtle)] transition hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-ring)]"
+                      >
+                        {showConfirmPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {errorMessage && (
                   <ToastBanner variant="error" title={errorMessage} />
                 )}
@@ -501,6 +550,26 @@ function LoginForm() {
                     ? "Sign In"
                     : "Create Account"}
                 </Button>
+
+                {mode === "signup" && (
+                  <p className="text-center text-[11px] leading-relaxed text-[var(--ds-text-muted)]">
+                    By creating an account, you agree to our{" "}
+                    <Link
+                      href="/terms"
+                      className="font-medium text-[var(--primary)] hover:underline"
+                    >
+                      Terms of Use
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      href="/privacy"
+                      className="font-medium text-[var(--primary)] hover:underline"
+                    >
+                      Privacy Policy
+                    </Link>
+                    .
+                  </p>
+                )}
               </form>
 
               {GOOGLE_AUTH_ENABLED && (

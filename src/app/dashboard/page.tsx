@@ -9,7 +9,6 @@ import {
   FileText,
   History,
   Mail,
-  PlayCircle,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -244,28 +243,15 @@ export default function DashboardPage() {
               step.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                window.dispatchEvent(new CustomEvent("fr-replay-tour"))
-              }
+          {profile && (
+            <Link
+              href="/people"
+              className={cn(buttonVariants({ variant: "primary", size: "sm" }))}
             >
-              <PlayCircle className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-              Take a tour
-            </Button>
-            {profile && (
-              <Link
-                href="/people"
-                className={cn(buttonVariants({ variant: "primary", size: "sm" }))}
-              >
-                <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                Browse All Matches
-              </Link>
-            )}
-          </div>
+              <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              Browse All Matches
+            </Link>
+          )}
         </section>
 
         {isLoading && (
