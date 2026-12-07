@@ -18,6 +18,7 @@ import {
   Mail,
   UserCheck,
 } from "lucide-react";
+import { ProPlanContactModal } from "@/components/ContactSupportModal";
 import { StepProgress } from "@/components/StepProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -84,6 +85,7 @@ function EmailReviewContent() {
   const [limitReached, setLimitReached] = useState(false);
   const [joiningWaitlist, setJoiningWaitlist] = useState(false);
   const [waitlistJoined, setWaitlistJoined] = useState(false);
+  const [proModalOpen, setProModalOpen] = useState(false);
 
   const readyForAutoSaveRef = useRef(false);
 
@@ -621,19 +623,29 @@ function EmailReviewContent() {
                             the Pro waitlist for unlimited drafts.
                           </p>
                         </div>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          disabled={joiningWaitlist || waitlistJoined}
-                          onClick={() => void handleJoinProWaitlist()}
-                        >
-                          {waitlistJoined
-                            ? "Joined Pro waitlist"
-                            : joiningWaitlist
-                            ? "Joining..."
-                            : "Join Pro waitlist"}
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setProModalOpen(true)}
+                          >
+                            Get Pro Plan
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={joiningWaitlist || waitlistJoined}
+                            onClick={() => void handleJoinProWaitlist()}
+                          >
+                            {waitlistJoined
+                              ? "Joined Pro waitlist"
+                              : joiningWaitlist
+                              ? "Joining..."
+                              : "Join Pro waitlist"}
+                          </Button>
+                        </div>
                       </div>
                     )}
 
@@ -660,6 +672,11 @@ function EmailReviewContent() {
             </div>
           </div>
         )}
+        <ProPlanContactModal
+          open={proModalOpen}
+          onClose={() => setProModalOpen(false)}
+          userName={profile?.name ?? null}
+        />
       </div>
   );
 }

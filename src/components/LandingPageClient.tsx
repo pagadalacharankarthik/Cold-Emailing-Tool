@@ -24,7 +24,10 @@ import {
   PRO_MONTHLY_PRICE_INR,
   type WaitlistPlanId,
 } from "@/lib/plans";
-import { ContactSupportModal } from "./ContactSupportModal";
+import {
+  ContactSupportModal,
+  ProPlanContactModal,
+} from "./ContactSupportModal";
 import { ThemeToggleButton } from "./ThemeToggle";
 
 interface LandingStats {
@@ -199,6 +202,7 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
     variant: "success" | "error";
     text: string;
   } | null>(null);
+  const [proContactOpen, setProContactOpen] = React.useState(false);
 
   async function handleJoinWaitlist(plan: WaitlistPlanId) {
     setWaitlistToast(null);
@@ -225,9 +229,12 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
         variant: "success",
         text:
           plan === "pro"
-            ? "You're on the Pro waitlist! We'll notify you before launch."
+            ? "You're on the Pro waitlist! Payments are being worked on—use the email option to activate Pro right now."
             : "You're on the Startup hiring waitlist! We'll reach out when it opens.",
       });
+      if (plan === "pro") {
+        setProContactOpen(true);
+      }
     } catch {
       setWaitlistToast({
         variant: "error",
@@ -1484,6 +1491,10 @@ export function LandingPageClient({ stats }: { stats: LandingStats }) {
       <ContactSupportModal
         open={contactOpen}
         onClose={() => setContactOpen(false)}
+      />
+      <ProPlanContactModal
+        open={proContactOpen}
+        onClose={() => setProContactOpen(false)}
       />
     </div>
   );

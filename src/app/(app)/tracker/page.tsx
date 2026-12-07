@@ -615,9 +615,12 @@ export default function TrackerPage() {
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                  <p className="truncate text-xs font-semibold text-[var(--ds-text)]">
+                                  <Link
+                                    href={`/people/${record.founder_id}`}
+                                    className="block truncate text-xs font-semibold text-[var(--ds-text)] hover:text-[var(--primary)] hover:underline"
+                                  >
                                     {record.founders?.name ?? "Founder"}
-                                  </p>
+                                  </Link>
                                   <p className="truncate text-[11px] text-[var(--ds-text-muted)]">
                                     {record.founders?.startups?.name ?? ""}
                                   </p>
@@ -638,12 +641,20 @@ export default function TrackerPage() {
                               )}
 
                               <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--ds-border)] pt-2">
-                                <Link
-                                  href={`/email/${record.founder_id}`}
-                                  className="text-[11px] font-medium text-[var(--primary)] hover:underline"
-                                >
-                                  Open
-                                </Link>
+                                <div className="flex items-center gap-2.5">
+                                  <Link
+                                    href={`/people/${record.founder_id}`}
+                                    className="text-[11px] font-medium text-[var(--primary)] hover:underline"
+                                  >
+                                    Profile
+                                  </Link>
+                                  <Link
+                                    href={`/email/${record.founder_id}`}
+                                    className="text-[11px] font-medium text-[var(--ds-text-muted)] hover:text-[var(--ink)] hover:underline"
+                                  >
+                                    Email
+                                  </Link>
+                                </div>
                                 <select
                                   aria-label={`Status for ${record.founders?.name ?? "founder"}`}
                                   value={record.status}

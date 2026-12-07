@@ -37,10 +37,10 @@ export async function GET() {
       });
     }
 
-    const { data: foundersData, error: foundersError } = await supabase
-      .from("founders")
-      .select(
-        `
+    const [{ data: foundersData, error: foundersError }, { data: outreachRows }] =
+      await Promise.all([
+        supabase.from("founders").select(
+          `
         id,
         startup_id,
         name,
@@ -65,7 +65,12 @@ export async function GET() {
           source_url
         )
       `
-      );
+        ),
+        supabase
+          .from("outreach")
+          .select("founder_id, status")
+          .eq("user_id", user.id),
+      ]);
 
     if (foundersError) {
       return NextResponse.json(
@@ -74,7 +79,15 @@ export async function GET() {
       );
     }
 
-    const rows = (foundersData ?? []) as unknown as FounderWithStartupRow[];
+    const emailedFounderIds = new Set(
+      (outreachRows ?? [])
+        .filter((r) => r.status && r.status !== "draft")
+        .map((r) => String(r.founder_id))
+    );
+
+    const rows = ((foundersData ?? []) as unknown as FounderWithStartupRow[]).filter(
+      (row) => !emailedFounderIds.has(String(row.id))
+    );
     const matches = rankFoundersForProfile(profileData as UserProfile, rows);
 
     const sectors = Array.from(

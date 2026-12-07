@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, Download, KeyRound, Sparkles, Trash2 } from "lucide-react";
+import { ProPlanContactModal } from "@/components/ContactSupportModal";
 import { ThemeToggleButton } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,9 +40,20 @@ export default function SettingsPage() {
   const [planLoading, setPlanLoading] = useState(true);
   const [joiningPlan, setJoiningPlan] = useState<WaitlistPlanId | null>(null);
   const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
+  const [proModalOpen, setProModalOpen] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    const supabase = createSupabaseBrowserClient();
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (!cancelled && data.user?.email) {
+          setUserEmail(data.user.email);
+        }
+      })
+      .catch(() => {});
     fetch("/api/waitlist")
       .then((r) => (r.ok ? r.json() : null))
       .then(
@@ -251,6 +263,14 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => setProModalOpen(true)}
+              >
+                Get Pro Plan
+              </Button>
               {waitlistPlans.includes("pro") ? (
                 <Badge variant="success">
                   <Check className="h-3 w-3" aria-hidden="true" />
@@ -259,7 +279,7 @@ export default function SettingsPage() {
               ) : (
                 <Button
                   type="button"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   disabled={joiningPlan === "pro"}
                   onClick={() => void handleJoinWaitlist("pro")}
@@ -453,6 +473,11 @@ export default function SettingsPage() {
             </div>
           )}
         </Card>
+        <ProPlanContactModal
+          open={proModalOpen}
+          onClose={() => setProModalOpen(false)}
+          userEmail={userEmail}
+        />
       </div>
   );
 }
