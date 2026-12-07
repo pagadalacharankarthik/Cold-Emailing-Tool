@@ -73,6 +73,7 @@ const TOUR_STEPS: TourStep[] = [
 ];
 
 const LOCAL_TOUR_KEY = "fr_tour_completed";
+const ACTIVE_TOUR_STEP_KEY = "fr_active_tour_step";
 
 interface RectBox {
   top: number;
@@ -163,10 +164,27 @@ export function ProductTour() {
     []
   );
 
-  // Auto-start once on first run if not completed
+  // Resume active tour across route changes OR auto-start once on first run
   React.useEffect(() => {
     let cancelled = false;
+    let resumeTimer = 0;
+
     try {
+      const activeStepRaw = window.sessionStorage.getItem(ACTIVE_TOUR_STEP_KEY);
+      if (activeStepRaw !== null) {
+        const parsed = Number(activeStepRaw);
+        if (Number.isInteger(parsed) && parsed >= 0 && parsed < TOUR_STEPS.length) {
+          resumeTimer = window.setTimeout(() => {
+            if (cancelled) return;
+            setStepIndex(parsed);
+            setOpen(true);
+          }, 0);
+          return () => {
+            cancelled = true;
+            window.clearTimeout(resumeTimer);
+          };
+        }
+      }
       if (window.localStorage.getItem(LOCAL_TOUR_KEY) === "1") {
         return;
       }
@@ -179,17 +197,21 @@ export function ProductTour() {
       .then((data) => {
         if (cancelled || !data) return;
         if (!data.tour_completed) {
+          const initialStep =
+            typeof data.tour_step === "number" &&
+            data.tour_step < TOUR_STEPS.length
+              ? data.tour_step
+              : 0;
           try {
             window.localStorage.setItem(LOCAL_TOUR_KEY, "1");
+            window.sessionStorage.setItem(
+              ACTIVE_TOUR_STEP_KEY,
+              String(initialStep)
+            );
           } catch {
             // Ignore
           }
-          setStepIndex(
-            typeof data.tour_step === "number" &&
-              data.tour_step < TOUR_STEPS.length
-              ? data.tour_step
-              : 0
-          );
+          setStepIndex(initialStep);
           setOpen(true);
         } else {
           try {
@@ -203,12 +225,18 @@ export function ProductTour() {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(resumeTimer);
     };
   }, []);
 
-  // Replay listener from Help menu or Dashboard button
+  // Replay listener from Help menu or Navbar button
   React.useEffect(() => {
     function onReplay() {
+      try {
+        window.sessionStorage.setItem(ACTIVE_TOUR_STEP_KEY, "0");
+      } catch {
+        // Ignore
+      }
       setStepIndex(0);
       setOpen(true);
     }
@@ -221,6 +249,11 @@ export function ProductTour() {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        try {
+          window.sessionStorage.removeItem(ACTIVE_TOUR_STEP_KEY);
+        } catch {
+          // Ignore
+        }
         setOpen(false);
         persistTour(true, stepIndex);
       }
@@ -299,6 +332,11 @@ export function ProductTour() {
   const isLast = stepIndex === TOUR_STEPS.length - 1;
 
   function goToStep(nextIdx: number) {
+    try {
+      window.sessionStorage.setItem(ACTIVE_TOUR_STEP_KEY, String(nextIdx));
+    } catch {
+      // Ignore
+    }
     setStepIndex(nextIdx);
     persistTour(true, nextIdx);
     const targetHref = TOUR_STEPS[nextIdx]?.href;
@@ -312,6 +350,11 @@ export function ProductTour() {
   }
 
   function finishTour() {
+    try {
+      window.sessionStorage.removeItem(ACTIVE_TOUR_STEP_KEY);
+    } catch {
+      // Ignore
+    }
     setOpen(false);
     persistTour(true, stepIndex);
   }
