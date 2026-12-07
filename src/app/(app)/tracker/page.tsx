@@ -93,7 +93,9 @@ function escapeCsvCell(value: string): string {
 
 export default function TrackerPage() {
   const [records, setRecords] = useState<TrackerRecord[]>([]);
-  const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
+  const [viewMode, setViewMode] = useState<"table" | "kanban">("kanban");
+  const [dragOverCol, setDragOverCol] = useState<OutreachStatus | null>(null);
+  const [recentlyMovedId, setRecentlyMovedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | OutreachStatus>("ALL");
   const [expandedTimelineId, setExpandedTimelineId] = useState<string | null>(
@@ -186,9 +188,29 @@ export default function TrackerPage() {
   }, [records, statusFilter, search]);
 
   async function handleStatusChange(id: string, nextStatus: OutreachStatus) {
+    const previousRecord = records.find((item) => item.id === id);
+    if (!previousRecord || previousRecord.status === nextStatus) return;
+
     setActionMessage(null);
     setErrorMessage(null);
     setUpdatingId(id);
+
+    const optimisticTimestamp = new Date().toISOString();
+    setRecords((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: nextStatus,
+              updated_at: optimisticTimestamp,
+            }
+          : item
+      )
+    );
+    setRecentlyMovedId(id);
+    window.setTimeout(() => {
+      setRecentlyMovedId((curr) => (curr === id ? null : curr));
+    }, 450);
 
     try {
       const res = await fetch("/api/outreach", {
@@ -201,6 +223,9 @@ export default function TrackerPage() {
         error?: string;
       };
       if (!res.ok) {
+        setRecords((prev) =>
+          prev.map((item) => (item.id === id ? previousRecord : item))
+        );
         setErrorMessage(json.error ?? "Failed to update status.");
         return;
       }
@@ -211,15 +236,17 @@ export default function TrackerPage() {
             ? {
                 ...item,
                 status: nextStatus,
-                updated_at:
-                  json.outreach?.updated_at ?? new Date().toISOString(),
+                updated_at: json.outreach?.updated_at ?? optimisticTimestamp,
                 history: json.outreach?.history ?? item.history,
               }
             : item
         )
       );
-      setActionMessage(`Updated status to "${nextStatus.replace("_", " ")}".`);
+      setActionMessage(`Moved to "${nextStatus.replace("_", " ")}".`);
     } catch {
+      setRecords((prev) =>
+        prev.map((item) => (item.id === id ? previousRecord : item))
+      );
       setErrorMessage("Network error while updating status.");
     } finally {
       setUpdatingId(null);
@@ -527,17 +554,34 @@ export default function TrackerPage() {
                   const colItems = filteredRecords.filter(
                     (r) => r.status === col.value
                   );
+                  const isDropTarget = dragOverCol === col.value;
                   return (
                     <div
                       key={col.value}
-                      onDragOver={(e) => e.preventDefault()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverCol !== col.value) {
+                          setDragOverCol(col.value);
+                        }
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverCol === col.value) {
+                          setDragOverCol(null);
+                        }
+                      }}
                       onDrop={() => {
+                        setDragOverCol(null);
                         if (draggedId) {
                           void handleStatusChange(draggedId, col.value);
                           setDraggedId(null);
                         }
                       }}
-                      className="flex min-h-[260px] flex-col rounded-2xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3"
+                      className={cn(
+                        "flex min-h-[280px] flex-col rounded-2xl border p-3 transition-all duration-200",
+                        isDropTarget
+                          ? "border-[var(--primary)] bg-[var(--primary)]/10 ring-2 ring-[var(--primary)]/30"
+                          : "border-[var(--ds-border)] bg-[var(--ds-surface-1)]"
+                      )}
                     >
                       <div className="mb-3 flex items-center justify-between">
                         <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--ds-text-muted)] uppercase">
@@ -552,19 +596,33 @@ export default function TrackerPage() {
                             record.status,
                             record.updated_at
                           );
+                          const isDragging = draggedId === record.id;
+                          const isSettling = recentlyMovedId === record.id;
                           return (
                             <div
                               key={record.id}
                               draggable
                               onDragStart={() => setDraggedId(record.id)}
-                              className="cursor-grab rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-2)] p-3 transition hover:border-[var(--ds-border-glow)] active:cursor-grabbing"
+                              onDragEnd={() => {
+                                setDraggedId(null);
+                                setDragOverCol(null);
+                              }}
+                              className={cn(
+                                "cursor-grab rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-2)] p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-sm active:cursor-grabbing",
+                                isDragging && "scale-[0.98] opacity-50",
+                                isSettling && "animate-scale-in ring-1 ring-[var(--primary)]/40"
+                              )}
                             >
-                              <p className="text-xs font-semibold text-[var(--ds-text)]">
-                                {record.founders?.name ?? "Founder"}
-                              </p>
-                              <p className="text-[11px] text-[var(--ds-text-muted)]">
-                                {record.founders?.startups?.name ?? ""}
-                              </p>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-semibold text-[var(--ds-text)]">
+                                    {record.founders?.name ?? "Founder"}
+                                  </p>
+                                  <p className="truncate text-[11px] text-[var(--ds-text-muted)]">
+                                    {record.founders?.startups?.name ?? ""}
+                                  </p>
+                                </div>
+                              </div>
                               <p className="mt-1.5 line-clamp-2 text-[11px] text-[var(--ds-text-subtle)]">
                                 {record.subject}
                               </p>
@@ -572,23 +630,37 @@ export default function TrackerPage() {
                               {followUpDue && (
                                 <Link
                                   href={`/email/${record.founder_id}?followup=1`}
-                                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:underline"
+                                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--warning)] hover:underline"
                                 >
                                   <Clock className="h-3 w-3" aria-hidden="true" />
                                   Write follow-up
                                 </Link>
                               )}
 
-                              <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--ds-border)] pt-2">
+                              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--ds-border)] pt-2">
                                 <Link
                                   href={`/email/${record.founder_id}`}
                                   className="text-[11px] font-medium text-[var(--primary)] hover:underline"
                                 >
                                   Open
                                 </Link>
-                                <span className="font-mono text-[10px] text-[var(--ds-text-subtle)]">
-                                  {formatDate(record.updated_at)}
-                                </span>
+                                <select
+                                  aria-label={`Status for ${record.founders?.name ?? "founder"}`}
+                                  value={record.status}
+                                  onChange={(e) =>
+                                    void handleStatusChange(
+                                      record.id,
+                                      e.target.value as OutreachStatus
+                                    )
+                                  }
+                                  className="rounded-lg border border-[var(--ds-border)] bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ds-text)] focus:border-[var(--primary)] focus:outline-none"
+                                >
+                                  {OUTREACH_STATUSES.map((s) => (
+                                    <option key={s.value} value={s.value}>
+                                      {s.label}
+                                    </option>
+                                  ))}
+                                </select>
                               </div>
                             </div>
                           );
