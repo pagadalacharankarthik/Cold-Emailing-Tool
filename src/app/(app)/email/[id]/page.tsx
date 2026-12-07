@@ -28,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ToastBanner } from "@/components/ui/toast";
 import {
   countWords,
+  findSimilarDraftWarning,
   generateEmailVariants,
   type EmailDraft,
   type TemplateVariant,
@@ -44,6 +45,8 @@ interface FounderEmailResponse {
   outreach?: OutreachRecord | null;
   draftsUsed?: number;
   draftLimit?: number;
+  currentPlan?: "free" | "pro";
+  otherDraftBodies?: string[];
   error?: string;
 }
 
@@ -66,6 +69,7 @@ function EmailReviewContent() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [match, setMatch] = useState<FounderMatch | null>(null);
   const [savedOutreach, setSavedOutreach] = useState<OutreachRecord | null>(null);
+  const [otherDraftBodies, setOtherDraftBodies] = useState<string[]>([]);
 
   const [selectedVariant, setSelectedVariant] =
     useState<TemplateVariant>("overlap-led");
@@ -119,14 +123,22 @@ function EmailReviewContent() {
         setProfile(loadedProfile);
         setMatch(loadedMatch);
         setSavedOutreach(loadedOutreach);
+        setOtherDraftBodies(json.otherDraftBodies ?? []);
 
         const used = json.draftsUsed ?? 0;
         const limit = json.draftLimit ?? 5;
-        if (!loadedOutreach && used >= limit) {
+        const isFreePlanLimit =
+          !loadedOutreach && json.currentPlan !== "pro" && used >= limit;
+        if (isFreePlanLimit) {
           setLimitReached(true);
         }
 
-        if (isFollowUpMode && loadedFounder && loadedStartup) {
+        if (isFreePlanLimit) {
+          setSubject("Upgrade to Pro to unlock this draft");
+          setBody(
+            "Free plan limit reached (5 of 5 email drafts used). Upgrade to Pro or join the Pro waitlist to unlock unlimited founder drafts."
+          );
+        } else if (isFollowUpMode && loadedFounder && loadedStartup) {
           const firstName =
             loadedFounder.name.trim().split(/\s+/)[0] || "there";
           const baseSubject = loadedOutreach?.subject
@@ -217,6 +229,13 @@ function EmailReviewContent() {
   }, [match, profile]);
 
   const wordCount = useMemo(() => countWords(body), [body]);
+  const similarityWarning = useMemo(
+    () =>
+      limitReached
+        ? { similar: false, maxSimilarity: 0 }
+        : findSimilarDraftWarning(body, otherDraftBodies),
+    [body, otherDraftBodies, limitReached]
+  );
 
   const emailStatus = founder?.email_status ?? "unknown";
   const founderToAddress =
@@ -493,12 +512,76 @@ function EmailReviewContent() {
                     </li>
                   ))}
                 </ul>
+                {profile.companies.length > 0 && (
+                  <p className="mt-3 rounded-xl border border-[var(--warning)]/35 bg-[var(--warning)]/10 px-3 py-2 text-[11px] leading-relaxed text-[var(--ink)]">
+                    Please confirm your claimed past employer (
+                    <span className="font-semibold">
+                      {profile.companies.slice(0, 2).join(", ")}
+                    </span>
+                    ) is accurate before sending.
+                  </p>
+                )}
               </Card>
             </div>
 
             {/* Right Column: Tone Tabs, Editor, Real Send & Test Send */}
             <div className="space-y-5 lg:col-span-8">
-              <Card>
+              <Card className="relative overflow-hidden">
+                {limitReached && (
+                  <div
+                    role="alert"
+                    className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[var(--card)]/75 p-6 text-center backdrop-blur-md"
+                  >
+                    <div className="max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-xl">
+                      <Badge variant="warning">Free Plan Limit Reached</Badge>
+                      <h2 className="font-display mt-3 text-xl font-semibold text-[var(--ink)]">
+                        5 of 5 email drafts used
+                      </h2>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
+                        You&apos;ve used all 5 drafts on the Free plan. You can
+                        still edit your 5 existing drafts, or upgrade to Pro for
+                        unlimited drafts.
+                      </p>
+                      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                        <Link
+                          href="/settings"
+                          className={cn(
+                            buttonVariants({ variant: "primary", size: "sm" })
+                          )}
+                        >
+                          Go to Plans
+                        </Link>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setProModalOpen(true)}
+                        >
+                          Get Pro Plan
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={joiningWaitlist || waitlistJoined}
+                          onClick={() => void handleJoinProWaitlist()}
+                        >
+                          {waitlistJoined
+                            ? "Joined Pro waitlist"
+                            : joiningWaitlist
+                            ? "Joining..."
+                            : "Join Pro waitlist"}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div
+                  className={cn(
+                    limitReached && "pointer-events-none select-none blur-sm opacity-35"
+                  )}
+                >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-mono text-[11px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
                     Choose Tone Variant
@@ -588,7 +671,18 @@ function EmailReviewContent() {
                     />
                   </div>
 
-                  {/* Real Outreach Buttons (User's Own Mail) */}
+                    {similarityWarning.similar && (
+                      <div
+                        role="status"
+                        className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-3.5 py-2.5 text-xs text-[var(--ink)]"
+                      >
+                        This draft shares {similarityWarning.maxSimilarity}% of
+                        its phrasing with another founder&apos;s draft—personalize
+                        a sentence before sending.
+                      </div>
+                    )}
+
+                    {/* Real Outreach Buttons (User's Own Mail) */}
                   {!limitReached && (
                     <div className="space-y-2.5 border-t border-[var(--ds-border)] pt-4">
                       <p className="font-mono text-[10px] font-semibold tracking-wider text-[var(--ds-text-subtle)] uppercase">
@@ -729,6 +823,7 @@ function EmailReviewContent() {
                         onClose={() => setActionSuccess(null)}
                       />
                     )}
+                </div>
                 </div>
               </Card>
             </div>

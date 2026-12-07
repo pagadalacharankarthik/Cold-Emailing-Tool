@@ -93,6 +93,7 @@ export async function GET(
       { data: profileData, error: profileError },
       { data: outreachData, error: outreachError },
       { count: draftsUsed },
+      { data: otherOutreachRows },
     ] = await Promise.all([
       supabase
         .from("profiles")
@@ -109,6 +110,12 @@ export async function GET(
         .from("outreach")
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id),
+      supabase
+        .from("outreach")
+        .select("founder_id, body")
+        .eq("user_id", user.id)
+        .neq("founder_id", founderId)
+        .limit(10),
     ]);
 
     if (profileError) {
@@ -123,6 +130,12 @@ export async function GET(
       ? scoreFounderAgainstProfile(profile, founder, startup)
       : null;
 
+    const { data: planRow } = await supabase
+      .from("profiles")
+      .select("plan")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
     return NextResponse.json({
       founder,
       startup,
@@ -131,6 +144,8 @@ export async function GET(
       outreach: outreachData ?? null,
       draftsUsed: draftsUsed ?? 0,
       draftLimit: FREE_DRAFT_LIMIT,
+      currentPlan: planRow?.plan === "pro" ? "pro" : "free",
+      otherDraftBodies: (otherOutreachRows ?? []).map((r) => String(r.body ?? "")),
     });
   } catch (err) {
     return NextResponse.json(

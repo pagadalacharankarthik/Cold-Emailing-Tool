@@ -21,6 +21,7 @@ export interface Startup {
   stage: string;
   city: string;
   description: string;
+  short_summary?: string | null;
   website: string;
   why_work_here: string;
   source_url: string;
@@ -38,6 +39,8 @@ export interface Founder {
   email_guess: string;
   email_status: EmailStatus;
   source_url: string;
+  public_fact?: string | null;
+  public_fact_source_url?: string | null;
 }
 
 export interface StartupWithFounders extends Startup {
@@ -54,6 +57,10 @@ export interface UserProfile {
   skills: string[];
   interests: string[];
   city: string;
+  plan?: "free" | "pro";
+  graduation_year?: string | null;
+  looking_for?: string | null;
+  project_url?: string | null;
 }
 
 export interface OutreachRecord {

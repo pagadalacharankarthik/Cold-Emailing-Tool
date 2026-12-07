@@ -136,10 +136,18 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (!existing) {
-      const { count, error: countError } = await supabase
-        .from("outreach")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id);
+      const [{ count, error: countError }, { data: profilePlanRow }] =
+        await Promise.all([
+          supabase
+            .from("outreach")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", user.id),
+          supabase
+            .from("profiles")
+            .select("plan")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
 
       if (countError) {
         return NextResponse.json(
@@ -148,8 +156,9 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      const isPro = profilePlanRow?.plan === "pro";
       const used = count ?? 0;
-      if (!canCreateOutreachDraft(used, false, FREE_DRAFT_LIMIT)) {
+      if (!isPro && !canCreateOutreachDraft(used, false, FREE_DRAFT_LIMIT)) {
         return NextResponse.json(
           {
             error: `Free plan limit reached (${FREE_DRAFT_LIMIT} email drafts). Join the Pro waitlist to unlock unlimited drafts.`,

@@ -19,24 +19,34 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const [{ count: draftsUsed }, { data: waitlistRows, error: waitlistError }] =
-      await Promise.all([
-        supabase
-          .from("outreach")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", user.id),
-        supabase
-          .from("plan_waitlist")
-          .select("plan, created_at")
-          .eq("user_id", user.id),
-      ]);
+    const [
+      { count: draftsUsed },
+      { data: waitlistRows, error: waitlistError },
+      { data: profilePlanRow },
+    ] = await Promise.all([
+      supabase
+        .from("outreach")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id),
+      supabase
+        .from("plan_waitlist")
+        .select("plan, created_at")
+        .eq("user_id", user.id),
+      supabase
+        .from("profiles")
+        .select("plan")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+    ]);
 
     const waitlistPlans = waitlistError
       ? []
       : (waitlistRows ?? []).map((r) => String(r.plan));
 
+    const isPro = profilePlanRow?.plan === "pro";
+
     return NextResponse.json({
-      currentPlan: "Free",
+      currentPlan: isPro ? "Pro" : "Free",
       draftLimit: FREE_DRAFT_LIMIT,
       draftsUsed: draftsUsed ?? 0,
       waitlistPlans,
