@@ -118,6 +118,22 @@ export function AppShell({
   const [resolvedEmail, setResolvedEmail] = React.useState<string | null>(
     userEmail ?? cachedUserEmail
   );
+  const [accountPlan, setAccountPlan] = React.useState<"Free" | "Pro">("Free");
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/waitlist")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { currentPlan?: string } | null) => {
+        if (active && data?.currentPlan === "Pro") {
+          setAccountPlan("Pro");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
@@ -416,9 +432,21 @@ export function AppShell({
                   collapsed ? "w-0 flex-none opacity-0" : "flex-1 opacity-100"
                 )}
               >
-                <p className="font-mono text-[10px] tracking-wider text-[var(--muted)] uppercase">
-                  Account
-                </p>
+                <div className="flex items-center justify-between gap-1.5">
+                  <p className="font-mono text-[10px] tracking-wider text-[var(--muted)] uppercase">
+                    Account
+                  </p>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase",
+                      accountPlan === "Pro"
+                        ? "bg-[var(--primary)]/15 text-[var(--primary)]"
+                        : "bg-[var(--border)]/70 text-[var(--muted)]"
+                    )}
+                  >
+                    {accountPlan}
+                  </span>
+                </div>
                 <p className="truncate text-xs font-medium text-[var(--ink)]">
                   {resolvedEmail ?? "\u00A0"}
                 </p>

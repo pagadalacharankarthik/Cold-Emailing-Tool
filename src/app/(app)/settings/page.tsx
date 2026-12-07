@@ -34,6 +34,7 @@ export default function SettingsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const [currentPlan, setCurrentPlan] = useState<"Free" | "Pro">("Free");
   const [draftsUsed, setDraftsUsed] = useState(0);
   const [draftLimit, setDraftLimit] = useState(FREE_DRAFT_LIMIT);
   const [waitlistPlans, setWaitlistPlans] = useState<string[]>([]);
@@ -59,12 +60,14 @@ export default function SettingsPage() {
       .then(
         (
           data: {
+            currentPlan?: string;
             draftsUsed?: number;
             draftLimit?: number;
             waitlistPlans?: string[];
           } | null
         ) => {
           if (cancelled || !data) return;
+          if (data.currentPlan === "Pro") setCurrentPlan("Pro");
           if (typeof data.draftsUsed === "number") setDraftsUsed(data.draftsUsed);
           if (typeof data.draftLimit === "number") setDraftLimit(data.draftLimit);
           if (Array.isArray(data.waitlistPlans)) {
@@ -229,28 +232,42 @@ export default function SettingsPage() {
               <Sparkles className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
               <h2 className="text-base font-semibold text-[var(--ink)]">Plan</h2>
             </div>
-            <Badge variant="accent">Current Plan: Free (₹0)</Badge>
+            <Badge variant={currentPlan === "Pro" ? "success" : "accent"}>
+              {currentPlan === "Pro"
+                ? "Current Plan: Pro"
+                : "Current Plan: Free (₹0)"}
+            </Badge>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-[var(--muted)]">Email drafts used</span>
               <span className="font-mono font-semibold text-[var(--ink)]">
-                {planLoading ? "..." : `${draftsUsed} / ${draftLimit}`}
+                {planLoading
+                  ? "..."
+                  : currentPlan === "Pro"
+                  ? `${draftsUsed} · Unlimited`
+                  : `${draftsUsed} / ${draftLimit}`}
               </span>
             </div>
-            <ScoreBar
-              score={Math.min(draftsUsed, draftLimit)}
-              max={draftLimit}
-              label="Free plan draft quota"
-            />
+            {currentPlan !== "Pro" && (
+              <ScoreBar
+                score={Math.min(draftsUsed, draftLimit)}
+                max={draftLimit}
+                label="Free plan draft quota"
+              />
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3 text-xs">
             <div className="space-y-1">
-              <p className="font-medium text-[var(--ink)]">Waitlist Status</p>
+              <p className="font-medium text-[var(--ink)]">
+                {currentPlan === "Pro" ? "Pro Status" : "Waitlist Status"}
+              </p>
               <p className="text-[var(--muted)]">
-                {waitlistPlans.length > 0
+                {currentPlan === "Pro"
+                  ? "Your Pro plan is active with unlimited drafts."
+                  : waitlistPlans.length > 0
                   ? `Joined: ${waitlistPlans
                       .map((p) =>
                         p === "pro"
@@ -262,51 +279,53 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => setProModalOpen(true)}
-              >
-                Get Pro Plan
-              </Button>
-              {waitlistPlans.includes("pro") ? (
-                <Badge variant="success">
-                  <Check className="h-3 w-3" aria-hidden="true" />
-                  Pro waitlist joined
-                </Badge>
-              ) : (
+            {currentPlan !== "Pro" && (
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
-                  disabled={joiningPlan === "pro"}
-                  onClick={() => void handleJoinWaitlist("pro")}
+                  onClick={() => setProModalOpen(true)}
                 >
-                  {joiningPlan === "pro" ? "Joining..." : "Join Pro waitlist"}
+                  Get Pro Plan
                 </Button>
-              )}
+                {waitlistPlans.includes("pro") ? (
+                  <Badge variant="success">
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                    Pro waitlist joined
+                  </Badge>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={joiningPlan === "pro"}
+                    onClick={() => void handleJoinWaitlist("pro")}
+                  >
+                    {joiningPlan === "pro" ? "Joining..." : "Join Pro waitlist"}
+                  </Button>
+                )}
 
-              {waitlistPlans.includes("startup") ? (
-                <Badge variant="success">
-                  <Check className="h-3 w-3" aria-hidden="true" />
-                  Startup waitlist joined
-                </Badge>
-              ) : (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={joiningPlan === "startup"}
-                  onClick={() => void handleJoinWaitlist("startup")}
-                >
-                  {joiningPlan === "startup"
-                    ? "Joining..."
-                    : "Join Startup waitlist"}
-                </Button>
-              )}
-            </div>
+                {waitlistPlans.includes("startup") ? (
+                  <Badge variant="success">
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                    Startup waitlist joined
+                  </Badge>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={joiningPlan === "startup"}
+                    onClick={() => void handleJoinWaitlist("startup")}
+                  >
+                    {joiningPlan === "startup"
+                      ? "Joining..."
+                      : "Join Startup waitlist"}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
 
           {waitlistMsg && <ToastBanner variant="success" title={waitlistMsg} />}
