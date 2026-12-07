@@ -122,3 +122,17 @@ Open [http://localhost:3000](http://localhost:3000).
 2. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`, `NEXT_PUBLIC_REQUIRE_EMAIL_CONFIRMATION`, and `NEXT_PUBLIC_SITE_URL` under **Vercel → Project Settings → Environment Variables**.
 3. Deploy and set your Vercel URL as **Site URL** and `<vercel-url>/**` in **Supabase → Authentication → URL Configuration**.
 4. *(Optional keep-alive)* Add `APP_URL = https://<your-domain>.vercel.app` in GitHub **Settings → Secrets and variables → Actions → Variables** so `.github/workflows/ping.yml` pings `/api/health` daily.
+
+---
+
+## Author & Contact
+
+**Pagadala Charan Karthik**  
+Email: [charankarthik366@gmail.com](mailto:charankarthik366@gmail.com)
+
+---
+
+<p align="center">
+  Built with ❤️ for Indian startups.
+</p>
+
