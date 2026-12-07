@@ -98,7 +98,9 @@ export function AppShell({
   showSearch,
 }: AppShellProps) {
   const router = useRouter();
-  const [collapsed, setCollapsed] = React.useState(false);
+  const [pinnedOpen, setPinnedOpen] = React.useState(false);
+  const [hovered, setHovered] = React.useState(false);
+  const collapsed = !(pinnedOpen || hovered);
   const [resolvedEmail, setResolvedEmail] = React.useState<string | null>(
     userEmail ?? cachedUserEmail
   );
@@ -265,12 +267,14 @@ export function AppShell({
 
   return (
     <div className="ds-root relative flex min-h-screen flex-col md:flex-row">
-      {/* Desktop Left Sidebar (Collapsible + Sticky) */}
+      {/* Desktop Left Sidebar (Hover-to-Expand + Collapsible + Sticky) */}
       <aside
         data-tour="sidebar"
         aria-label="Primary navigation"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
         className={cn(
-          "relative z-20 hidden shrink-0 flex-col border-r border-[var(--border)] bg-[var(--card)] py-5 transition-[width] duration-200 md:sticky md:top-0 md:flex md:h-screen md:overflow-y-auto",
+          "relative z-20 hidden shrink-0 flex-col overflow-x-hidden border-r border-[var(--border)] bg-[var(--card)] py-5 transition-[width,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:sticky md:top-0 md:flex md:h-screen md:overflow-y-auto",
           collapsed ? "w-20 px-2.5" : "w-64 px-4"
         )}
       >
@@ -282,38 +286,48 @@ export function AppShell({
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-xs font-bold tracking-tight text-[var(--primary-ink)]">
               FR
             </span>
-            {!collapsed && (
-              <div className="flex flex-col">
-                <span className="text-sm font-semibold tracking-tight text-[var(--ink)]">
-                  FounderReach
-                </span>
-                <span className="font-mono text-[10px] tracking-widest text-[var(--muted)] uppercase">
-                  India
-                </span>
-              </div>
-            )}
+            <div
+              className={cn(
+                "flex flex-col overflow-hidden whitespace-nowrap transition-all duration-200",
+                collapsed ? "w-0 opacity-0" : "w-auto opacity-100"
+              )}
+            >
+              <span className="text-sm font-semibold tracking-tight text-[var(--ink)]">
+                FounderReach
+              </span>
+              <span className="font-mono text-[10px] tracking-widest text-[var(--muted)] uppercase">
+                India
+              </span>
+            </div>
           </Link>
 
           <button
             type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] md:inline-flex"
+            onClick={() => setPinnedOpen((prev) => !prev)}
+            aria-label={pinnedOpen ? "Unpin sidebar" : "Pin sidebar open"}
+            title={pinnedOpen ? "Unpin sidebar" : "Pin sidebar open"}
+            className={cn(
+              "hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition-all duration-200 hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] md:inline-flex",
+              collapsed ? "pointer-events-none w-0 opacity-0" : "opacity-100"
+            )}
           >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            ) : (
+            {pinnedOpen ? (
               <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
         </div>
 
         <div className="mt-7">
-          {!collapsed && (
-            <p className="px-2.5 font-mono text-[10px] font-medium tracking-widest text-[var(--muted)] uppercase">
-              Workspace
-            </p>
-          )}
+          <p
+            className={cn(
+              "overflow-hidden px-2.5 font-mono text-[10px] font-medium tracking-widest whitespace-nowrap text-[var(--muted)] uppercase transition-all duration-200",
+              collapsed ? "h-0 opacity-0" : "h-4 opacity-100"
+            )}
+          >
+            Workspace
+          </p>
           <nav className="mt-2 space-y-1">
             {SIDEBAR_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -325,7 +339,7 @@ export function AppShell({
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                    "group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
                     active
                       ? "border border-[var(--primary)]/35 bg-[var(--primary)]/10 text-[var(--primary)]"
                       : "border border-transparent text-[var(--muted)] hover:border-[var(--border)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
@@ -334,10 +348,22 @@ export function AppShell({
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {!collapsed && <span>{item.label}</span>}
+                    <span
+                      className={cn(
+                        "overflow-hidden whitespace-nowrap transition-all duration-200",
+                        collapsed ? "w-0 opacity-0" : "w-auto opacity-100"
+                      )}
+                    >
+                      {item.label}
+                    </span>
                   </span>
-                  {!collapsed && item.badge && (
-                    <span className="font-mono text-[10px] text-[var(--muted)]">
+                  {item.badge && (
+                    <span
+                      className={cn(
+                        "overflow-hidden font-mono text-[10px] text-[var(--muted)] transition-all duration-200",
+                        collapsed ? "w-0 opacity-0" : "w-auto opacity-100"
+                      )}
+                    >
                       {item.badge}
                     </span>
                   )}
@@ -350,41 +376,49 @@ export function AppShell({
         {/* Bottom Profile & Settings */}
         <div className="mt-auto space-y-2 pt-6">
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
-            <div className="flex items-center gap-2.5">
+            <div className={cn("flex items-center", collapsed ? "justify-center" : "gap-2.5")}>
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[var(--primary)]">
                 <User className="h-4 w-4" aria-hidden="true" />
               </span>
-              {!collapsed && (
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[10px] tracking-wider text-[var(--muted)] uppercase">
-                    Account
-                  </p>
-                  <p className="truncate text-xs font-medium text-[var(--ink)]">
-                    {resolvedEmail ?? "\u00A0"}
-                  </p>
-                </div>
-              )}
+              <div
+                className={cn(
+                  "min-w-0 overflow-hidden transition-all duration-200",
+                  collapsed ? "w-0 flex-none opacity-0" : "flex-1 opacity-100"
+                )}
+              >
+                <p className="font-mono text-[10px] tracking-wider text-[var(--muted)] uppercase">
+                  Account
+                </p>
+                <p className="truncate text-xs font-medium text-[var(--ink)]">
+                  {resolvedEmail ?? "\u00A0"}
+                </p>
+              </div>
             </div>
 
-            {!collapsed && (
-              <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-                <Link
-                  href="/settings"
-                  className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] py-1.5 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--border-strong)]"
-                >
-                  <Settings className="h-3 w-3" aria-hidden="true" />
-                  Settings
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] py-1.5 text-xs font-medium text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
-                >
-                  <LogOut className="h-3 w-3" aria-hidden="true" />
-                  Log out
-                </button>
-              </div>
-            )}
+            <div
+              className={cn(
+                "grid grid-cols-2 gap-1.5 overflow-hidden transition-all duration-200",
+                collapsed ? "mt-0 max-h-0 opacity-0" : "mt-2.5 max-h-12 opacity-100"
+              )}
+            >
+              <Link
+                href="/settings"
+                tabIndex={collapsed ? -1 : undefined}
+                className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] py-1.5 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--border-strong)]"
+              >
+                <Settings className="h-3 w-3" aria-hidden="true" />
+                Settings
+              </Link>
+              <button
+                type="button"
+                tabIndex={collapsed ? -1 : undefined}
+                onClick={handleSignOut}
+                className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] py-1.5 text-xs font-medium text-[var(--muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+              >
+                <LogOut className="h-3 w-3" aria-hidden="true" />
+                Log out
+              </button>
+            </div>
           </div>
         </div>
       </aside>
