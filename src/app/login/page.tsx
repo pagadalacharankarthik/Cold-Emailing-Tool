@@ -168,7 +168,7 @@ function LoginForm() {
 
       if (!REQUIRE_EMAIL_CONFIRMATION && !data.session) {
         setInfoMessage(
-          "Account created. Check your inbox to confirm your email (or disable 'Confirm email' in Supabase Auth settings for instant sign-in)."
+          "Account created. Check your inbox (and spam folder) to confirm your email, then sign in."
         );
         setMode("signin");
         return;
