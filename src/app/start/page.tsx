@@ -341,7 +341,7 @@ export default function StartPage() {
         </div>
 
         {/* Upload / Extract Card */}
-        <Card className="animate-fade-up">
+        <Card data-tour="start-upload" className="animate-fade-up">
           <div
             onDragOver={(event) => {
               event.preventDefault();

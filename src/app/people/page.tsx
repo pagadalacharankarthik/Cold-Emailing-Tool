@@ -266,7 +266,10 @@ export default function PeoplePage() {
       <div className="space-y-6">
         <StepProgress currentStep={2} />
 
-        <div className="animate-fade-up flex flex-wrap items-end justify-between gap-4">
+        <div
+          data-tour="people-header"
+          className="animate-fade-up flex flex-wrap items-end justify-between gap-4"
+        >
           <div>
             <Badge variant="mono">Step 2 of 5 · Find People</Badge>
             <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[var(--ds-text)]">

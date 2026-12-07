@@ -326,7 +326,10 @@ export default function TrackerPage() {
       <div className="mx-auto max-w-6xl space-y-6">
         <StepProgress currentStep={5} />
 
-        <div className="animate-fade-up flex flex-wrap items-end justify-between gap-4">
+        <div
+          data-tour="tracker-header"
+          className="animate-fade-up flex flex-wrap items-end justify-between gap-4"
+        >
           <div>
             <Badge variant="mono">Step 5 of 5 · Track Outreach</Badge>
             <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[var(--ds-text)]">

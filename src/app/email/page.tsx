@@ -92,7 +92,10 @@ export default function EmailsIndexPage() {
       <div className="space-y-6">
         <StepProgress currentStep={4} />
 
-        <div className="animate-fade-up flex flex-wrap items-end justify-between gap-4">
+        <div
+          data-tour="email-header"
+          className="animate-fade-up flex flex-wrap items-end justify-between gap-4"
+        >
           <div>
             <Badge variant="mono">Step 4 · Email Composer</Badge>
             <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[var(--ds-text)]">
