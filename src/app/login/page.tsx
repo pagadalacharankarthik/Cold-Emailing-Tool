@@ -41,7 +41,7 @@ function mapAuthError(message: string): string {
     return "Password is too weak. Use at least 8 characters.";
   }
   if (lower.includes("rate limit") || lower.includes("too many requests")) {
-    return "Too many attempts. Please wait a moment and try again.";
+    return "Email sending limit reached (Supabase's built-in mailer allows 2 emails/hour). Please wait ~1 hour or sign in with Google.";
   }
   if (lower.includes("fetch") || lower.includes("network")) {
     return "Network error. Check your internet connection and try again.";
